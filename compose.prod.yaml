@@ -40,7 +40,7 @@ services:
       start_period: 30s
 
   frontend:
-    image: ghcr.io/lakshikayapa/legal-diary-frontend:${IMAGE_TAG:-latest}
+    image: ghcr.io/iresha2002/legal-diary-frontend:${IMAGE_TAG:-latest}
     ports:
       - '127.0.0.1:${COMPOSE_FRONTEND_PORT:-3000}:80'
     depends_on:
