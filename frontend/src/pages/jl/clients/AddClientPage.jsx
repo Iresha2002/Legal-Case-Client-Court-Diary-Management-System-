@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useNavigate, useOutletContext } from 'react-router-dom';
 import Breadcrumb from '../../../components/ui/Breadcrumb.jsx';
 import ClientForm from './ClientForm.jsx';
@@ -6,10 +7,20 @@ import ClientForm from './ClientForm.jsx';
 export default function AddClientPage() {
   const { addClient } = useOutletContext();
   const navigate = useNavigate();
+  const [serverError, setServerError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (values) => {
-    addClient(values);
-    navigate('/clients');
+  const handleSubmit = async (values) => {
+    setSubmitting(true);
+    setServerError('');
+    try {
+      await addClient(values);
+      navigate('/clients');
+    } catch (error) {
+      setServerError(error.message);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -18,7 +29,13 @@ export default function AddClientPage() {
         <Breadcrumb items={[{ label: 'Clients', to: '/clients' }, { label: 'Add Client' }]} />
         <h1 className="text-[28px] leading-[36px] font-bold text-text-primary">Add Client</h1>
       </div>
-      <ClientForm submitLabel="Save Client" onSubmit={handleSubmit} onCancel={() => navigate('/clients')} />
+      <ClientForm
+        submitLabel="Save Client"
+        onSubmit={handleSubmit}
+        onCancel={() => navigate('/clients')}
+        serverError={serverError}
+        submitting={submitting}
+      />
     </div>
   );
 }

@@ -44,6 +44,18 @@ public class ApiExceptionHandler {
         return error(HttpStatus.UNAUTHORIZED, exception.getMessage());
     }
 
+    // 404: requested record does not exist.
+    @ExceptionHandler(ResourceNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleNotFound(ResourceNotFoundException exception) {
+        return error(HttpStatus.NOT_FOUND, exception.getMessage());
+    }
+
+    // 409: a client with the same NIC or passport already exists.
+    @ExceptionHandler(DuplicateClientException.class)
+    public ResponseEntity<ErrorResponse> handleDuplicateClient(DuplicateClientException exception) {
+        return error(HttpStatus.CONFLICT, exception.getMessage());
+    }
+
     private ResponseEntity<ErrorResponse> error(HttpStatus status, String message) {
         return ResponseEntity.status(status).body(ErrorResponse.of(status, message));
     }

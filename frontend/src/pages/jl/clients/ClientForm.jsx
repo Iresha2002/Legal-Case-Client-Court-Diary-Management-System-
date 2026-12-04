@@ -13,6 +13,8 @@ const RELATIONSHIPS = ['Spouse', 'Father', 'Mother', 'Brother', 'Sister', 'Son',
 
 const EMPTY_FORM = {
   fullName: '',
+  nicOrPassport: '',
+  email: '',
   occupation: '',
   contactNo: '',
   address: '',
@@ -31,6 +33,7 @@ const EMPTY_FORM = {
 // Fields marked * in Figma, with the message shown when they are empty.
 const REQUIRED = {
   fullName: 'Enter the full name.',
+  nicOrPassport: 'Enter the NIC or passport number.',
   occupation: 'Enter the occupation.',
   contactNo: 'Enter a contact number.',
   address: 'Enter the address.',
@@ -76,7 +79,7 @@ function toFormValues(values = {}) {
 
 // The client form used by "Add Client" (Figma 02.1) and "Edit Client" (Figma 02.5).
 // onSubmit receives the trimmed values once they pass validation.
-export default function ClientForm({ initialValues, submitLabel, onSubmit, onCancel }) {
+export default function ClientForm({ initialValues, submitLabel, onSubmit, onCancel, serverError = '', submitting = false }) {
   const [form, setForm] = useState(() => toFormValues(initialValues));
   const [errors, setErrors] = useState({});
 
@@ -105,6 +108,8 @@ export default function ClientForm({ initialValues, submitLabel, onSubmit, onCan
       <Card title="Client Information">
         <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2">
           <TextField label="Full Name*" placeholder="Enter full name" autoComplete="name" {...field('fullName')} />
+          <TextField label="NIC / Passport*" placeholder="Enter NIC or passport" {...field('nicOrPassport')} />
+          <TextField label="Email" type="email" placeholder="Enter email address" autoComplete="email" {...field('email')} />
           <TextField label="Occupation*" placeholder="Enter occupation" {...field('occupation')} />
           <TextField
             label="Contact No*"
@@ -127,12 +132,18 @@ export default function ClientForm({ initialValues, submitLabel, onSubmit, onCan
           <SelectField label="Language*" placeholder="Select language" options={LANGUAGES} {...field('language')} />
         </div>
 
+        {serverError && (
+          <p role="alert" className="rounded-sm border border-red-600 bg-bg-page px-4 py-3 text-body text-red-600">
+            {serverError}
+          </p>
+        )}
+
         <div className="flex justify-end gap-3 border-t border-border-default pt-6">
-          <Button type="button" variant="secondary" fullWidth={false} onClick={onCancel}>
+          <Button type="button" variant="secondary" fullWidth={false} onClick={onCancel} disabled={submitting}>
             Cancel
           </Button>
-          <Button type="submit" fullWidth={false}>
-            {submitLabel}
+          <Button type="submit" fullWidth={false} disabled={submitting}>
+            {submitting ? 'Saving…' : submitLabel}
           </Button>
         </div>
       </Card>

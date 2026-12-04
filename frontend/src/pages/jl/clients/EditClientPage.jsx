@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import Breadcrumb from '../../../components/ui/Breadcrumb.jsx';
 import ClientForm from './ClientForm.jsx';
@@ -8,15 +9,25 @@ export default function EditClientPage() {
   const { clientId } = useParams();
   const { clients, updateClient } = useOutletContext();
   const navigate = useNavigate();
+  const [serverError, setServerError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   const client = clients.find((c) => String(c.id) === clientId);
   if (!client) return <ClientNotFound />;
 
   const detailsPath = `/clients/${client.id}`;
 
-  const handleSubmit = (values) => {
-    updateClient(client.id, values);
-    navigate(detailsPath);
+  const handleSubmit = async (values) => {
+    setSubmitting(true);
+    setServerError('');
+    try {
+      await updateClient(client.id, values);
+      navigate(detailsPath);
+    } catch (error) {
+      setServerError(error.message);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -36,6 +47,8 @@ export default function EditClientPage() {
         submitLabel="Save Changes"
         onSubmit={handleSubmit}
         onCancel={() => navigate(detailsPath)}
+        serverError={serverError}
+        submitting={submitting}
       />
     </div>
   );
