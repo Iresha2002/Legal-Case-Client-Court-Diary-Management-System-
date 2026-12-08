@@ -8,4 +8,6 @@ public interface CaseAssignmentRepository extends JpaRepository<CaseAssignment, 
     List<CaseAssignment> findByLegalCase_Id(Long caseId);
 
     List<CaseAssignment> findByUser_Id(Long userId);
+
+    boolean existsByLegalCase_IdAndUser_Id(Long caseId, Long userId);
 }

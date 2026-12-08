@@ -4,6 +4,7 @@ import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -54,6 +55,18 @@ public class ApiExceptionHandler {
     @ExceptionHandler(DuplicateClientException.class)
     public ResponseEntity<ErrorResponse> handleDuplicateClient(DuplicateClientException exception) {
         return error(HttpStatus.CONFLICT, exception.getMessage());
+    }
+
+    // 409: a case with the same case number already exists.
+    @ExceptionHandler(DuplicateCaseException.class)
+    public ResponseEntity<ErrorResponse> handleDuplicateCase(DuplicateCaseException exception) {
+        return error(HttpStatus.CONFLICT, exception.getMessage());
+    }
+
+    // 403: the user is not assigned to this case or lacks permission.
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ErrorResponse> handleAccessDenied(AccessDeniedException exception) {
+        return error(HttpStatus.FORBIDDEN, exception.getMessage());
     }
 
     private ResponseEntity<ErrorResponse> error(HttpStatus status, String message) {

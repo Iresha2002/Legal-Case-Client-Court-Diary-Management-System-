@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useNavigate, useOutletContext } from 'react-router-dom';
 import Breadcrumb from '../../../components/ui/Breadcrumb.jsx';
 import CaseForm from './CaseForm.jsx';
@@ -6,10 +7,20 @@ import CaseForm from './CaseForm.jsx';
 export default function AddCasePage() {
   const { cases, addCase } = useOutletContext();
   const navigate = useNavigate();
+  const [serverError, setServerError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (values) => {
-    addCase(values);
-    navigate('/cases');
+  const handleSubmit = async (values) => {
+    setSubmitting(true);
+    setServerError('');
+    try {
+      await addCase(values);
+      navigate('/cases');
+    } catch (error) {
+      setServerError(error.message);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -23,6 +34,8 @@ export default function AddCasePage() {
         submitLabel="Create Case"
         onSubmit={handleSubmit}
         onCancel={() => navigate('/cases')}
+        serverError={serverError}
+        submitting={submitting}
       />
     </div>
   );

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import Breadcrumb from '../../../components/ui/Breadcrumb.jsx';
 import CaseForm from './CaseForm.jsx';
@@ -9,6 +10,8 @@ export default function EditCasePage() {
   const { caseId } = useParams();
   const { cases, updateCase } = useOutletContext();
   const navigate = useNavigate();
+  const [serverError, setServerError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   const item = cases.find((c) => c.id === caseId);
   if (!item) return <CaseMessage title="Case not found" text="This case does not exist or has been removed." />;
@@ -18,9 +21,17 @@ export default function EditCasePage() {
 
   const detailsPath = `/cases/${item.id}`;
 
-  const handleSubmit = (values) => {
-    updateCase(item.id, values);
-    navigate(`/cases/${values.id}`);
+  const handleSubmit = async (values) => {
+    setSubmitting(true);
+    setServerError('');
+    try {
+      await updateCase(item.id, values);
+      navigate(`/cases/${values.id}`);
+    } catch (error) {
+      setServerError(error.message);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -42,6 +53,8 @@ export default function EditCasePage() {
         submitLabel="Save Changes"
         onSubmit={handleSubmit}
         onCancel={() => navigate(detailsPath)}
+        serverError={serverError}
+        submitting={submitting}
       />
     </div>
   );
