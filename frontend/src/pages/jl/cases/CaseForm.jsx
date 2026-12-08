@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Button from '../../../components/ui/Button.jsx';
 import SelectField from '../../../components/ui/SelectField.jsx';
 import TextAreaField from '../../../components/ui/TextAreaField.jsx';
 import TextField from '../../../components/ui/TextField.jsx';
-import { clients } from '../../../mocks/mockClients.js';
+import { listClients } from '../../../api/clients.js';
+import { getSession } from '../../../auth/session.js';
 import { CASE_STATUSES, CASE_TYPES, LAWYERS, PRIORITIES } from './caseOptions.js';
 
 const DESCRIPTION_MAX = 500;
@@ -11,7 +12,8 @@ const DESCRIPTION_MAX = 500;
 const EMPTY_FORM = {
   id: '',
   type: '',
-  clientName: '',
+  clientId: '',
+  court: '',
   lawyer: '',
   title: '',
   description: '',
@@ -23,15 +25,20 @@ const EMPTY_FORM = {
 const REQUIRED = {
   id: 'Enter a case number.',
   type: 'Select a case type.',
-  clientName: 'Select a client.',
-  lawyer: 'Select a lawyer.',
+  clientId: 'Select a client.',
+  court: 'Enter the court name.',
   title: 'Enter a case title.',
   status: 'Select a status.',
 };
 
 // Keep only the form fields, with missing ones as '' so every input stays controlled.
 function toFormValues(values = {}) {
-  return Object.fromEntries(Object.keys(EMPTY_FORM).map((key) => [key, values[key] ?? EMPTY_FORM[key]]));
+  return Object.fromEntries(
+    Object.keys(EMPTY_FORM).map((key) => [
+      key,
+      values[key] != null ? String(values[key]) : EMPTY_FORM[key],
+    ]),
+  );
 }
 
 // Figma section card: numbered circle, title and a short description.
@@ -55,14 +62,40 @@ function Section({ number, title, description, children }) {
 // The case form used by "Add New Case" (Figma 03.1) and "Edit Case" (Figma 03.30).
 // `takenIds` are case numbers already in use, so a new number must be unique.
 // onSubmit receives the trimmed values once they pass validation.
-export default function CaseForm({ initialValues, takenIds, submitLabel, onSubmit, onCancel }) {
+export default function CaseForm({
+  initialValues,
+  takenIds,
+  submitLabel,
+  onSubmit,
+  onCancel,
+  serverError = '',
+  submitting = false,
+}) {
   const [form, setForm] = useState(() => toFormValues(initialValues));
   const [errors, setErrors] = useState({});
+  const [clientOptions, setClientOptions] = useState([]);
+
+  useEffect(() => {
+    const session = getSession();
+    if (!session?.token) return undefined;
+    let active = true;
+    listClients(session.token)
+      .then((data) => {
+        if (!active) return;
+        setClientOptions(data.map((c) => ({ value: String(c.id), label: c.fullName })));
+      })
+      .catch(() => {
+        // Keep empty list if clients fail to load; user will see validation if submitting.
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const validate = () => {
     const found = {};
-    Object.entries(REQUIRED).forEach(([field, message]) => {
-      if (!form[field].trim()) found[field] = message;
+    Object.entries(REQUIRED).forEach(([fieldName, message]) => {
+      if (!form[fieldName].trim()) found[fieldName] = message;
     });
     if (!found.id && takenIds.includes(form.id.trim().toUpperCase())) {
       found.id = 'This case number is already in use.';
@@ -109,16 +142,20 @@ export default function CaseForm({ initialValues, takenIds, submitLabel, onSubmi
           />
           <SelectField
             label="Client *"
-            placeholder="Select client"
-            options={clients.map((client) => client.name)}
-            {...field('clientName')}
+            placeholder={clientOptions.length === 0 ? 'Add a client first under Clients' : 'Select client'}
+            options={clientOptions}
+            {...field('clientId')}
           />
-          <SelectField label="Assigned Lawyer *" placeholder="Select lawyer" options={LAWYERS} {...field('lawyer')} />
+          <TextField
+            label="Court Name *"
+            placeholder="e.g. Colombo District Court"
+            {...field('court')}
+          />
+          <SelectField label="Assigned Lawyer" placeholder="Select lawyer (defaults to you)" options={LAWYERS} {...field('lawyer')} />
           <TextField
             label="Case Title *"
             placeholder="Enter a brief title for the case"
             hint="E.g. Property Dispute, Divorce Case, Contract Agreement, etc."
-            className="md:col-span-2"
             {...field('title')}
           />
           <TextAreaField
@@ -139,14 +176,20 @@ export default function CaseForm({ initialValues, takenIds, submitLabel, onSubmi
           <SelectField label="Priority" placeholder="Select priority" options={PRIORITIES} {...field('priority')} />
           <SelectField label="Status *" placeholder="Select status" options={CASE_STATUSES} {...field('status')} />
           <div className="flex justify-end gap-3 md:col-span-3 xl:col-span-1 xl:pt-[30px]">
-            <Button type="button" variant="secondary" fullWidth={false} onClick={onCancel}>
+            <Button type="button" variant="secondary" fullWidth={false} onClick={onCancel} disabled={submitting}>
               Cancel
             </Button>
-            <Button type="submit" fullWidth={false}>
-              {submitLabel}
+            <Button type="submit" fullWidth={false} disabled={submitting}>
+              {submitting ? 'Saving…' : submitLabel}
             </Button>
           </div>
         </div>
+
+        {serverError && (
+          <p role="alert" className="rounded-sm border border-red-600 bg-bg-page px-4 py-3 text-body text-red-600">
+            {serverError}
+          </p>
+        )}
       </Section>
     </form>
   );

@@ -1,33 +1,100 @@
-import { useState } from 'react';
-import { cases as sampleCases } from '../mocks/mockCases.js';
-import { caseDetails as sampleDetails } from '../mocks/mockCaseDetails.js';
-import { CURRENT_LAWYER } from '../pages/jl/cases/caseOptions.js';
+import { useEffect, useState } from 'react';
+import { createCase, listCases, updateCase as updateCaseApi } from '../api/cases.js';
 import { CasesContext } from './casesContext.js';
 
 const EMPTY_DETAILS = { hearings: [], notes: [], documents: [] };
 
-// Keeps the cases, and each case's hearings, diary notes and documents, for every page after login,
-// so a change on one page (e.g. a new hearing) also shows on another (e.g. the Court Calendar).
-// In memory only: it resets on page reload, until the backend cases API exists.
-export default function CasesProvider({ children }) {
-  const [cases, setCases] = useState(sampleCases);
-  const [details, setDetails] = useState(sampleDetails);
+function toUiStatus(status, lifecycleStatus) {
+  if (status === 'past' || lifecycleStatus === 'Closed') return 'Closed';
+  if (lifecycleStatus === 'Filed' || lifecycleStatus === 'Draft') return 'Pending';
+  return 'Ongoing';
+}
 
-  // `values` comes from CaseForm. A case is "mine" when it is assigned to the logged-in lawyer.
-  const toCase = (values) => ({ ...values, assignedToMe: values.lawyer === CURRENT_LAWYER });
+function toBackendStatus(uiStatus) {
+  if (uiStatus === 'Closed') return { status: 'past', lifecycleStatus: 'Closed' };
+  if (uiStatus === 'Pending') return { status: 'ongoing', lifecycleStatus: 'Filed' };
+  return { status: 'ongoing', lifecycleStatus: 'Active' };
+}
 
-  const addCase = (values) => {
-    setCases((list) => [toCase(values), ...list]);
+function toCaseModel(apiCase, extras = {}) {
+  return {
+    backendId: apiCase.id,
+    id: apiCase.caseNumber,
+    type: apiCase.caseType,
+    court: apiCase.courtName,
+    status: toUiStatus(apiCase.status, apiCase.lifecycleStatus),
+    lifecycleStatus: apiCase.lifecycleStatus,
+    assignedToMe: apiCase.assignedToMe ?? true,
+    clientId: apiCase.clientId ?? null,
+    clientName: apiCase.clientName ?? null,
+    lawyer: extras.lawyer ?? (apiCase.assignments?.[0]?.name || ''),
+    title: extras.title ?? '',
+    description: extras.description ?? '',
+    filedOn: extras.filedOn ?? '',
+    priority: extras.priority ?? '',
+  };
+}
+
+function toApiPayload(values) {
+  const { status, lifecycleStatus } = toBackendStatus(values.status);
+  return {
+    caseNumber: values.id,
+    caseType: values.type,
+    courtName: values.court,
+    judge: values.judge || null,
+    courtRoom: values.courtRoom || null,
+    defendant: values.defendant || null,
+    status,
+    lifecycleStatus,
+    clientId: Number(values.clientId),
+  };
+}
+
+// Keeps the cases, and each case's hearings, diary notes and documents, backed by /api/v1/cases.
+export default function CasesProvider({ session, children }) {
+  const [cases, setCases] = useState([]);
+  const [details, setDetails] = useState({});
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    listCases(session.token)
+      .then((data) => {
+        if (!active) return;
+        setCases(data.map((item) => toCaseModel(item)));
+        setLoadError('');
+      })
+      .catch((error) => {
+        if (!active) return;
+        setLoadError(error.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [session.token]);
+
+  const addCase = async (values) => {
+    const saved = await createCase(session.token, toApiPayload(values));
+    setCases((list) => [toCaseModel(saved, values), ...list]);
   };
 
-  // `oldId` is the case number before editing, because the form can change it.
-  const updateCase = (oldId, values) => {
-    setCases((list) => list.map((item) => (item.id === oldId ? { ...item, ...toCase(values) } : item)));
-    if (values.id && values.id !== oldId) {
-      // Keep the hearings, notes and documents with the case under its new number.
+  const updateCase = async (oldCaseNumber, values) => {
+    const existing = cases.find((item) => item.id === oldCaseNumber);
+    if (!existing?.backendId) {
+      throw new Error('Case not found.');
+    }
+    const updated = await updateCaseApi(session.token, existing.backendId, toApiPayload(values));
+    setCases((list) =>
+      list.map((item) => (item.id === oldCaseNumber ? toCaseModel(updated, { ...existing, ...values }) : item)),
+    );
+    if (values.id && values.id !== oldCaseNumber) {
       setDetails((all) => {
-        if (!all[oldId]) return all;
-        const { [oldId]: moved, ...rest } = all;
+        if (!all[oldCaseNumber]) return all;
+        const { [oldCaseNumber]: moved, ...rest } = all;
         return { ...rest, [values.id]: moved };
       });
     }
@@ -35,13 +102,12 @@ export default function CasesProvider({ children }) {
 
   const getDetails = (caseId) => details[caseId] ?? EMPTY_DETAILS;
 
-  // updater receives the case's current { hearings, notes, documents } and returns the new one.
   const updateDetails = (caseId, updater) => {
     setDetails((all) => ({ ...all, [caseId]: updater(all[caseId] ?? EMPTY_DETAILS) }));
   };
 
   return (
-    <CasesContext.Provider value={{ cases, addCase, updateCase, getDetails, updateDetails }}>
+    <CasesContext.Provider value={{ cases, loading, loadError, addCase, updateCase, getDetails, updateDetails }}>
       {children}
     </CasesContext.Provider>
   );
