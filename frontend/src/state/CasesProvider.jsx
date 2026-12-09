@@ -47,6 +47,7 @@ function toApiPayload(values) {
     status,
     lifecycleStatus,
     clientId: Number(values.clientId),
+    leadLawyerId: values.lawyer ? Number(values.lawyer) : null,
   };
 }
 

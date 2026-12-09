@@ -4,8 +4,9 @@ import SelectField from '../../../components/ui/SelectField.jsx';
 import TextAreaField from '../../../components/ui/TextAreaField.jsx';
 import TextField from '../../../components/ui/TextField.jsx';
 import { listClients } from '../../../api/clients.js';
+import { listUsers } from '../../../api/users.js';
 import { getSession } from '../../../auth/session.js';
-import { CASE_STATUSES, CASE_TYPES, LAWYERS, PRIORITIES } from './caseOptions.js';
+import { CASE_STATUSES, CASE_TYPES, PRIORITIES } from './caseOptions.js';
 
 const DESCRIPTION_MAX = 500;
 
@@ -74,6 +75,7 @@ export default function CaseForm({
   const [form, setForm] = useState(() => toFormValues(initialValues));
   const [errors, setErrors] = useState({});
   const [clientOptions, setClientOptions] = useState([]);
+  const [lawyerOptions, setLawyerOptions] = useState([]);
 
   useEffect(() => {
     const session = getSession();
@@ -86,6 +88,15 @@ export default function CaseForm({
       })
       .catch(() => {
         // Keep empty list if clients fail to load; user will see validation if submitting.
+      });
+    listUsers(session.token)
+      .then((data) => {
+        if (!active) return;
+        const lawyers = data.filter((u) => u.role === 'Senior Lawyer' || u.role === 'Junior Lawyer');
+        setLawyerOptions(lawyers.map((u) => ({ value: String(u.id), label: `${u.name} (${u.role})` })));
+      })
+      .catch(() => {
+        // Keep empty list if users fail to load; backend defaults lead lawyer to current user.
       });
     return () => {
       active = false;
@@ -151,7 +162,7 @@ export default function CaseForm({
             placeholder="e.g. Colombo District Court"
             {...field('court')}
           />
-          <SelectField label="Assigned Lawyer" placeholder="Select lawyer (defaults to you)" options={LAWYERS} {...field('lawyer')} />
+          <SelectField label="Assigned Lawyer" placeholder="Select lawyer (defaults to you)" options={lawyerOptions} {...field('lawyer')} />
           <TextField
             label="Case Title *"
             placeholder="Enter a brief title for the case"
