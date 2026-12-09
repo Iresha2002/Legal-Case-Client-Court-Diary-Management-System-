@@ -1,9 +1,46 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { createCase, listCases, updateCase as updateCaseApi } from '../api/cases.js';
 import { createCaseHearing, listCalendarHearings, updateHearing } from '../api/hearings.js';
+import { createCaseNote, deleteNote as deleteNoteApi, listCaseNotes } from '../api/notes.js';
 import { CasesContext } from './casesContext.js';
 
 const EMPTY_DETAILS = { hearings: [], notes: [], documents: [] };
+
+function serializeNoteText(values) {
+  return JSON.stringify({
+    title: values.title || '',
+    date: values.date || '',
+    tag: values.tag || '',
+    content: values.content || '',
+  });
+}
+
+function toNoteModel(apiNote) {
+  const createdDate = apiNote.createdAt ? apiNote.createdAt.slice(0, 10) : '';
+  try {
+    const parsed = JSON.parse(apiNote.noteText);
+    if (parsed && typeof parsed === 'object' && 'content' in parsed) {
+      return {
+        id: apiNote.id,
+        title: parsed.title || 'Diary Note',
+        date: parsed.date || createdDate,
+        tag: parsed.tag || 'General',
+        content: parsed.content || '',
+        writtenByName: apiNote.writtenByName,
+      };
+    }
+  } catch {
+    // Plain-text note saved directly via API
+  }
+  return {
+    id: apiNote.id,
+    title: 'Diary Note',
+    date: createdDate,
+    tag: 'General',
+    content: apiNote.noteText || '',
+    writtenByName: apiNote.writtenByName,
+  };
+}
 
 function toUiStatus(status, lifecycleStatus) {
   if (status === 'past' || lifecycleStatus === 'Closed') return 'Closed';
@@ -162,6 +199,47 @@ export default function CasesProvider({ session, children }) {
     });
   };
 
+  const loadCaseNotes = useCallback(
+    async (caseNumber) => {
+      const existing = cases.find((item) => item.id === caseNumber);
+      if (!existing?.backendId) return;
+      const data = await listCaseNotes(session.token, existing.backendId);
+      const models = data.map((n) => toNoteModel(n));
+      setDetails((all) => {
+        const current = all[caseNumber] ?? EMPTY_DETAILS;
+        return { ...all, [caseNumber]: { ...current, notes: models } };
+      });
+    },
+    [cases, session.token],
+  );
+
+  const addNote = async (caseNumber, values) => {
+    const existing = cases.find((item) => item.id === caseNumber);
+    if (!existing?.backendId) {
+      throw new Error('Case not found.');
+    }
+    const saved = await createCaseNote(session.token, existing.backendId, {
+      noteText: serializeNoteText(values),
+      hearingId: null,
+    });
+    const model = toNoteModel(saved);
+    setDetails((all) => {
+      const current = all[caseNumber] ?? EMPTY_DETAILS;
+      return { ...all, [caseNumber]: { ...current, notes: [model, ...current.notes] } };
+    });
+  };
+
+  const removeNote = async (caseNumber, noteId) => {
+    await deleteNoteApi(session.token, noteId);
+    setDetails((all) => {
+      const current = all[caseNumber] ?? EMPTY_DETAILS;
+      return {
+        ...all,
+        [caseNumber]: { ...current, notes: current.notes.filter((n) => n.id !== noteId) },
+      };
+    });
+  };
+
   const getDetails = (caseId) => details[caseId] ?? EMPTY_DETAILS;
 
   const updateDetails = (caseId, updater) => {
@@ -178,6 +256,9 @@ export default function CasesProvider({ session, children }) {
         updateCase,
         addHearing,
         updateHearingSummary,
+        loadCaseNotes,
+        addNote,
+        removeNote,
         getDetails,
         updateDetails,
       }}

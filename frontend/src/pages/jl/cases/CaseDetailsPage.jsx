@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import { CalendarDays, Copy, Mail, Phone, Printer } from 'lucide-react';
 import ActionMenu from '../../../components/ui/ActionMenu.jsx';
@@ -33,13 +33,30 @@ const dividedItem = 'lg:border-l lg:border-border-default lg:pl-6';
 // Figma "JL 03.2 Case Details" and its dialogs (03.3, 03.4, 03.7, 03.9, 03.2a - 03.2m, 03.33 - 03.37).
 export default function CaseDetailsPage() {
   const { caseId } = useParams();
-  const { cases, updateCase, addHearing, updateHearingSummary, getDetails, updateDetails } = useOutletContext();
+  const {
+    cases,
+    updateCase,
+    addHearing,
+    updateHearingSummary,
+    loadCaseNotes,
+    addNote,
+    removeNote,
+    getDetails,
+    updateDetails,
+  } = useOutletContext();
   const navigate = useNavigate();
   // Which dialog is open, e.g. { type: 'viewNote', note }. null = none.
   const [dialog, setDialog] = useState(null);
   const [toast, setToast] = useState(null);
 
   const item = cases.find((c) => c.id === caseId);
+
+  useEffect(() => {
+    if (item?.id && item.assignedToMe) {
+      loadCaseNotes(item.id).catch(() => {});
+    }
+  }, [item?.id, item?.assignedToMe, loadCaseNotes]);
+
   if (!item) return <CaseMessage title="Case not found" text="This case does not exist or has been removed." />;
   if (!item.assignedToMe) {
     return (
@@ -71,16 +88,24 @@ export default function CaseDetailsPage() {
     showToast(`Case status changed to ${status}`);
   };
 
-  const saveNote = (values) => {
-    update((d) => ({ ...d, notes: [...d.notes, { ...values, id: nextId(d.notes) }] }));
-    closeDialog();
-    showToast('Diary note added');
+  const saveNote = async (values) => {
+    try {
+      await addNote(item.id, values);
+      closeDialog();
+      showToast('Diary note added');
+    } catch (error) {
+      showToast(error.message || 'Could not save diary note');
+    }
   };
 
-  const deleteNote = (note) => {
-    update((d) => ({ ...d, notes: d.notes.filter((n) => n.id !== note.id) }));
-    closeDialog();
-    showToast('Diary note deleted');
+  const deleteNote = async (note) => {
+    try {
+      await removeNote(item.id, note.id);
+      closeDialog();
+      showToast('Diary note deleted');
+    } catch (error) {
+      showToast(error.message || 'Could not delete diary note');
+    }
   };
 
   const saveDocument = (values) => {
