@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createCase, listCases, updateCase as updateCaseApi } from '../api/cases.js';
+import { createCaseHearing, listCalendarHearings, updateHearing } from '../api/hearings.js';
 import { CasesContext } from './casesContext.js';
 
 const EMPTY_DETAILS = { hearings: [], notes: [], documents: [] };
@@ -35,6 +36,19 @@ function toCaseModel(apiCase, extras = {}) {
   };
 }
 
+function toHearingModel(apiHearing) {
+  const time = apiHearing.hearingTime ? String(apiHearing.hearingTime).slice(0, 5) : '';
+  return {
+    id: apiHearing.id,
+    date: apiHearing.hearingDate,
+    time,
+    courtRoom: apiHearing.courtRoomNo ?? '',
+    judge: apiHearing.judge ?? '',
+    summary: apiHearing.purpose ?? '',
+    status: apiHearing.purpose ? 'Completed' : 'Upcoming',
+  };
+}
+
 function toApiPayload(values) {
   const { status, lifecycleStatus } = toBackendStatus(values.status);
   return {
@@ -51,7 +65,7 @@ function toApiPayload(values) {
   };
 }
 
-// Keeps the cases, and each case's hearings, diary notes and documents, backed by /api/v1/cases.
+// Keeps the cases, and each case's hearings, diary notes and documents, backed by /api/v1/cases & /api/v1/hearings.
 export default function CasesProvider({ session, children }) {
   const [cases, setCases] = useState([]);
   const [details, setDetails] = useState({});
@@ -60,10 +74,17 @@ export default function CasesProvider({ session, children }) {
 
   useEffect(() => {
     let active = true;
-    listCases(session.token)
-      .then((data) => {
+    Promise.all([listCases(session.token), listCalendarHearings(session.token)])
+      .then(([caseData, hearingData]) => {
         if (!active) return;
-        setCases(data.map((item) => toCaseModel(item)));
+        setCases(caseData.map((item) => toCaseModel(item)));
+        const nextDetails = {};
+        hearingData.forEach((h) => {
+          const key = h.caseNumber;
+          if (!nextDetails[key]) nextDetails[key] = { ...EMPTY_DETAILS, hearings: [] };
+          nextDetails[key].hearings.push(toHearingModel(h));
+        });
+        setDetails(nextDetails);
         setLoadError('');
       })
       .catch((error) => {
@@ -101,6 +122,46 @@ export default function CasesProvider({ session, children }) {
     }
   };
 
+  const addHearing = async (caseNumber, values) => {
+    const existing = cases.find((item) => item.id === caseNumber);
+    if (!existing?.backendId) {
+      throw new Error('Case not found.');
+    }
+    const saved = await createCaseHearing(session.token, existing.backendId, {
+      hearingDate: values.date,
+      hearingTime: values.time.length === 5 ? `${values.time}:00` : values.time,
+      courtRoomNo: values.courtRoom,
+      judge: values.judge,
+      purpose: null,
+    });
+    const model = toHearingModel(saved);
+    setDetails((all) => {
+      const current = all[caseNumber] ?? EMPTY_DETAILS;
+      return { ...all, [caseNumber]: { ...current, hearings: [...current.hearings, model] } };
+    });
+  };
+
+  const updateHearingSummary = async (caseNumber, hearing, summary) => {
+    const updated = await updateHearing(session.token, hearing.id, {
+      hearingDate: hearing.date,
+      hearingTime: hearing.time.length === 5 ? `${hearing.time}:00` : hearing.time,
+      courtRoomNo: hearing.courtRoom,
+      judge: hearing.judge,
+      purpose: summary,
+    });
+    const model = toHearingModel(updated);
+    setDetails((all) => {
+      const current = all[caseNumber] ?? EMPTY_DETAILS;
+      return {
+        ...all,
+        [caseNumber]: {
+          ...current,
+          hearings: current.hearings.map((h) => (h.id === hearing.id ? model : h)),
+        },
+      };
+    });
+  };
+
   const getDetails = (caseId) => details[caseId] ?? EMPTY_DETAILS;
 
   const updateDetails = (caseId, updater) => {
@@ -108,7 +169,19 @@ export default function CasesProvider({ session, children }) {
   };
 
   return (
-    <CasesContext.Provider value={{ cases, loading, loadError, addCase, updateCase, getDetails, updateDetails }}>
+    <CasesContext.Provider
+      value={{
+        cases,
+        loading,
+        loadError,
+        addCase,
+        updateCase,
+        addHearing,
+        updateHearingSummary,
+        getDetails,
+        updateDetails,
+      }}
+    >
       {children}
     </CasesContext.Provider>
   );

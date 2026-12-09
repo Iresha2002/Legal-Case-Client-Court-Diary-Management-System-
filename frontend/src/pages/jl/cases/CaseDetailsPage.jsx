@@ -33,7 +33,7 @@ const dividedItem = 'lg:border-l lg:border-border-default lg:pl-6';
 // Figma "JL 03.2 Case Details" and its dialogs (03.3, 03.4, 03.7, 03.9, 03.2a - 03.2m, 03.33 - 03.37).
 export default function CaseDetailsPage() {
   const { caseId } = useParams();
-  const { cases, updateCase, getDetails, updateDetails } = useOutletContext();
+  const { cases, updateCase, addHearing, updateHearingSummary, getDetails, updateDetails } = useOutletContext();
   const navigate = useNavigate();
   // Which dialog is open, e.g. { type: 'viewNote', note }. null = none.
   const [dialog, setDialog] = useState(null);
@@ -89,22 +89,24 @@ export default function CaseDetailsPage() {
     showToast('Document uploaded');
   };
 
-  const saveSummary = (hearing, summary) => {
-    update((d) => ({
-      ...d,
-      hearings: d.hearings.map((h) => (h.id === hearing.id ? { ...h, summary, status: 'Completed' } : h)),
-    }));
-    closeDialog();
-    showToast('Hearing summary saved');
+  const saveSummary = async (hearing, summary) => {
+    try {
+      await updateHearingSummary(item.id, hearing, summary);
+      closeDialog();
+      showToast('Hearing summary saved');
+    } catch (error) {
+      showToast(error.message);
+    }
   };
 
-  const saveHearing = (values) => {
-    update((d) => ({
-      ...d,
-      hearings: [...d.hearings, { ...values, id: nextId(d.hearings), status: 'Upcoming', summary: '' }],
-    }));
-    closeDialog();
-    showToast('Hearing scheduled');
+  const saveHearing = async (values) => {
+    try {
+      await addHearing(item.id, values);
+      closeDialog();
+      showToast('Hearing scheduled');
+    } catch (error) {
+      showToast(error.message);
+    }
   };
 
   return (
