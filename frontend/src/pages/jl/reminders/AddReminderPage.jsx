@@ -20,8 +20,8 @@ export default function AddReminderPage() {
   const navigate = useNavigate();
   const back = () => navigate('/reminders');
 
-  const handleSubmit = (values) => {
-    addReminder(values);
+  const handleSubmit = async (values) => {
+    await addReminder(values);
     navigate('/reminders', { state: { message: 'Reminder added' } });
   };
 
