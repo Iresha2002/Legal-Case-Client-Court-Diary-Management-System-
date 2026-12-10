@@ -35,10 +35,13 @@ const REQUIRED = {
 // Keep only the form fields, with missing ones as '' so every input stays controlled.
 function toFormValues(values = {}) {
   return Object.fromEntries(
-    Object.keys(EMPTY_FORM).map((key) => [
-      key,
-      values[key] != null ? String(values[key]) : EMPTY_FORM[key],
-    ]),
+    Object.keys(EMPTY_FORM).map((key) => {
+      if (key === 'lawyer') {
+        const val = values.lawyerId || values.lawyer;
+        return [key, val != null && /^\d+$/.test(String(val)) ? String(val) : EMPTY_FORM[key]];
+      }
+      return [key, values[key] != null ? String(values[key]) : EMPTY_FORM[key]];
+    }),
   );
 }
 

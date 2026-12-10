@@ -61,6 +61,7 @@ function toBackendStatus(uiStatus) {
 }
 
 function toCaseModel(apiCase, extras = {}) {
+  const lead = apiCase.assignments?.[0];
   return {
     backendId: apiCase.id,
     id: apiCase.caseNumber,
@@ -71,7 +72,8 @@ function toCaseModel(apiCase, extras = {}) {
     assignedToMe: apiCase.assignedToMe ?? true,
     clientId: apiCase.clientId ?? null,
     clientName: apiCase.clientName ?? null,
-    lawyer: extras.lawyer ?? (apiCase.assignments?.[0]?.name || ''),
+    lawyerId: lead?.userId != null ? String(lead.userId) : (extras.lawyerId ?? ''),
+    lawyer: lead?.name || extras.lawyerName || '',
     title: extras.title ?? '',
     description: extras.description ?? '',
     filedOn: extras.filedOn ?? '',
