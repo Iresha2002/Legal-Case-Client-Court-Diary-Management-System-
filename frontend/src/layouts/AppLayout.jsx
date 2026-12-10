@@ -19,7 +19,7 @@ export default function AppLayout({ session, onLogout }) {
 
   return (
     <CasesProvider session={session}>
-      <AccessRequestsProvider>
+      <AccessRequestsProvider session={session}>
         <div className="flex min-h-screen bg-bg-page">
           <Sidebar />
           <div className="flex min-w-0 flex-1 flex-col">

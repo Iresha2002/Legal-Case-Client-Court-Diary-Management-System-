@@ -1,25 +1,64 @@
-import { useState } from 'react';
-import { incomingRequests as sampleIncoming, myRequests as sampleMine } from '../mocks/mockAccessRequests.js';
-import { toDateValue } from '../utils/format.js';
+import { useEffect, useState } from 'react';
+import {
+  createAccessRequest,
+  decideAccessRequest,
+  listIncomingAccessRequests,
+  listMyAccessRequests,
+} from '../api/accessRequests.js';
 import { AccessRequestsContext } from './accessRequestsContext.js';
 
-// Keeps the incoming requests and the user's own requests for every page after login.
-// In memory only: it resets on page reload, until the backend access request API exists.
-export default function AccessRequestsProvider({ children }) {
-  const [incoming, setIncoming] = useState(sampleIncoming);
-  const [mine, setMine] = useState(sampleMine);
+function toRequestModel(item) {
+  return {
+    id: item.id,
+    caseId: item.caseNumber,
+    backendCaseId: item.caseId,
+    requestedBy: item.requestedBy,
+    role: item.requesterRole,
+    assignedTo: item.assignedTo || 'Assigned Lawyer',
+    access: item.requestedAccess,
+    reason: item.reason,
+    date: item.createdAt ? item.createdAt.slice(0, 10) : '',
+    status: item.status,
+  };
+}
 
-  // values: { caseId, assignedTo, access, reason }
-  const sendRequest = (values) => {
-    setMine((list) => [
-      { ...values, id: Math.max(0, ...list.map((r) => r.id)) + 1, date: toDateValue(), status: 'Pending' },
-      ...list,
-    ]);
+// Keeps the incoming requests and the user's own requests backed by /api/v1/access-requests.
+export default function AccessRequestsProvider({ session, children }) {
+  const [incoming, setIncoming] = useState([]);
+  const [mine, setMine] = useState([]);
+
+  useEffect(() => {
+    if (!session?.token) return undefined;
+    let active = true;
+    Promise.all([listIncomingAccessRequests(session.token), listMyAccessRequests(session.token)])
+      .then(([incomingData, mineData]) => {
+        if (!active) return;
+        setIncoming(incomingData.map(toRequestModel));
+        setMine(mineData.map(toRequestModel));
+      })
+      .catch(() => {
+        // Keep empty lists if request fails.
+      });
+    return () => {
+      active = false;
+    };
+  }, [session?.token]);
+
+  // values: { backendCaseId, caseId, assignedTo, access, reason }
+  const sendRequest = async (values) => {
+    const saved = await createAccessRequest(session.token, {
+      caseId: values.backendCaseId,
+      requestedAccess: values.access,
+      reason: values.reason,
+    });
+    setMine((list) => [toRequestModel(saved), ...list]);
   };
 
   // status: 'Approved' or 'Rejected'
-  const decideRequest = (id, status) => {
-    setIncoming((list) => list.map((r) => (r.id === id ? { ...r, status } : r)));
+  const decideRequest = async (id, status) => {
+    const updated = await decideAccessRequest(session.token, id, status);
+    const model = toRequestModel(updated);
+    setIncoming((list) => list.map((r) => (r.id === id ? model : r)));
   };
 
   // The user's pending request for a case, if there is one.
