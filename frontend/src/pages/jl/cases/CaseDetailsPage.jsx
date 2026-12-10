@@ -16,7 +16,6 @@ import DocumentsCard from './details/DocumentsCard.jsx';
 import { AddNoteDialog, DeleteNoteDialog, ViewNoteDialog } from './details/NoteDialogs.jsx';
 import { AddDocumentDialog, ViewDocumentDialog } from './details/DocumentDialogs.jsx';
 import { HearingSummaryDialog, ScheduleHearingDialog } from './details/HearingDialogs.jsx';
-import { nextId } from './details/detailsHelpers.js';
 
 // One labelled value in the case summary and client cards.
 function InfoItem({ label, children, className = '' }) {
@@ -41,8 +40,10 @@ export default function CaseDetailsPage() {
     loadCaseNotes,
     addNote,
     removeNote,
+    loadCaseDocuments,
+    addDocument,
+    loadDocumentFile,
     getDetails,
-    updateDetails,
   } = useOutletContext();
   const navigate = useNavigate();
   // Which dialog is open, e.g. { type: 'viewNote', note }. null = none.
@@ -54,8 +55,9 @@ export default function CaseDetailsPage() {
   useEffect(() => {
     if (item?.id && item.assignedToMe) {
       loadCaseNotes(item.id).catch(() => {});
+      loadCaseDocuments(item.id).catch(() => {});
     }
-  }, [item?.id, item?.assignedToMe, loadCaseNotes]);
+  }, [item?.id, item?.assignedToMe, loadCaseNotes, loadCaseDocuments]);
 
   if (!item) return <CaseMessage title="Case not found" text="This case does not exist or has been removed." />;
   if (!item.assignedToMe) {
@@ -72,7 +74,6 @@ export default function CaseDetailsPage() {
 
   const showToast = (text) => setToast({ id: Date.now(), text });
   const closeDialog = () => setDialog(null);
-  const update = (updater) => updateDetails(item.id, updater);
 
   const handleCopy = async () => {
     try {
@@ -108,10 +109,37 @@ export default function CaseDetailsPage() {
     }
   };
 
-  const saveDocument = (values) => {
-    update((d) => ({ ...d, documents: [{ ...values, id: nextId(d.documents) }, ...d.documents] }));
-    closeDialog();
-    showToast('Document uploaded');
+  const saveDocument = async (values) => {
+    try {
+      await addDocument(item.id, values);
+      closeDialog();
+      showToast('Document uploaded');
+    } catch (error) {
+      showToast(error.message || 'Could not upload document');
+    }
+  };
+
+  const viewDocument = async (doc) => {
+    try {
+      const loaded = await loadDocumentFile(item.id, doc);
+      setDialog({ type: 'viewDocument', doc: loaded });
+    } catch (error) {
+      showToast(error.message || 'Could not load document');
+    }
+  };
+
+  const downloadDocument = async (doc) => {
+    try {
+      const loaded = await loadDocumentFile(item.id, doc);
+      const link = document.createElement('a');
+      link.href = loaded.url;
+      link.download = loaded.name;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    } catch (error) {
+      showToast(error.message || 'Could not download document');
+    }
   };
 
   const saveSummary = async (hearing, summary) => {
@@ -234,7 +262,8 @@ export default function CaseDetailsPage() {
           <DocumentsCard
             documents={documents}
             onAdd={() => setDialog({ type: 'addDocument' })}
-            onView={(doc) => setDialog({ type: 'viewDocument', doc })}
+            onView={viewDocument}
+            onDownload={downloadDocument}
           />
         </div>
       </div>

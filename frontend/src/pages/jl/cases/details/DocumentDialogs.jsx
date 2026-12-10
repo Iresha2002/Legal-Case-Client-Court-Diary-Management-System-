@@ -139,6 +139,7 @@ export function AddDocumentDialog({ caseItem, onSave, onClose }) {
       size: formatFileSize(file.size),
       uploadedOn: form.date || toDateValue(),
       description: form.description.trim(),
+      file,
       url: URL.createObjectURL(file),
       mimeType: file.type,
     });
