@@ -9,7 +9,7 @@ const iconButton =
 // Figma "Documents" card on Case Details: file name and size, type, view and download.
 // Documents uploaded in this session have a `url` (the file in browser memory), so they can be
 // opened and downloaded; the sample documents cannot.
-export default function DocumentsCard({ documents, onAdd, onView }) {
+export default function DocumentsCard({ documents, onAdd, onView, onDownload }) {
   return (
     <section className="flex flex-col gap-4 rounded-md border border-border-default bg-bg-surface p-6">
       <div className="flex items-center justify-between gap-4">
@@ -42,6 +42,15 @@ export default function DocumentsCard({ documents, onAdd, onView }) {
                   <a href={doc.url} download={doc.name} aria-label={`Download ${doc.name}`} className={iconButton}>
                     <Download size={18} />
                   </a>
+                ) : onDownload ? (
+                  <button
+                    type="button"
+                    onClick={() => onDownload(doc)}
+                    aria-label={`Download ${doc.name}`}
+                    className={iconButton}
+                  >
+                    <Download size={18} />
+                  </button>
                 ) : (
                   <button
                     type="button"

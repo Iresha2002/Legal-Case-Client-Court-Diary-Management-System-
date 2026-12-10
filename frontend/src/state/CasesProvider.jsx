@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { createCase, listCases, updateCase as updateCaseApi } from '../api/cases.js';
+import {
+  fetchDocumentBlobUrl,
+  listCaseDocuments,
+  uploadCaseDocument,
+} from '../api/documents.js';
 import { createCaseHearing, listCalendarHearings, updateHearing } from '../api/hearings.js';
 import { createCaseNote, deleteNote as deleteNoteApi, listCaseNotes } from '../api/notes.js';
+import { formatFileSize } from '../utils/format.js';
 import { CasesContext } from './casesContext.js';
 
 const EMPTY_DETAILS = { hearings: [], notes: [], documents: [] };
@@ -240,6 +246,70 @@ export default function CasesProvider({ session, children }) {
     });
   };
 
+  const loadCaseDocuments = useCallback(
+    async (caseNumber) => {
+      const existing = cases.find((item) => item.id === caseNumber);
+      if (!existing?.backendId) return;
+      const data = await listCaseDocuments(session.token, existing.backendId);
+      const models = data.map((d) => ({
+        id: d.id,
+        name: d.fileName,
+        type: d.documentTypeName,
+        size: formatFileSize(d.fileSize),
+        uploadedOn: d.uploadedAt ? d.uploadedAt.slice(0, 10) : '',
+        url: null,
+        mimeType: '',
+      }));
+      setDetails((all) => {
+        const current = all[caseNumber] ?? EMPTY_DETAILS;
+        return { ...all, [caseNumber]: { ...current, documents: models } };
+      });
+    },
+    [cases, session.token],
+  );
+
+  const addDocument = async (caseNumber, values) => {
+    const existing = cases.find((item) => item.id === caseNumber);
+    if (!existing?.backendId) {
+      throw new Error('Case not found.');
+    }
+    const saved = await uploadCaseDocument(session.token, existing.backendId, {
+      file: values.file,
+      documentType: values.type,
+      fileName: values.name,
+    });
+    const model = {
+      id: saved.id,
+      name: saved.fileName,
+      type: saved.documentTypeName,
+      size: formatFileSize(saved.fileSize),
+      uploadedOn: saved.uploadedAt ? saved.uploadedAt.slice(0, 10) : values.uploadedOn,
+      url: values.url,
+      mimeType: values.mimeType,
+    };
+    setDetails((all) => {
+      const current = all[caseNumber] ?? EMPTY_DETAILS;
+      return { ...all, [caseNumber]: { ...current, documents: [model, ...current.documents] } };
+    });
+  };
+
+  const loadDocumentFile = async (caseNumber, doc) => {
+    if (doc.url) return doc;
+    const { url, mimeType } = await fetchDocumentBlobUrl(session.token, doc.id);
+    const updated = { ...doc, url, mimeType };
+    setDetails((all) => {
+      const current = all[caseNumber] ?? EMPTY_DETAILS;
+      return {
+        ...all,
+        [caseNumber]: {
+          ...current,
+          documents: current.documents.map((d) => (d.id === doc.id ? updated : d)),
+        },
+      };
+    });
+    return updated;
+  };
+
   const getDetails = (caseId) => details[caseId] ?? EMPTY_DETAILS;
 
   const updateDetails = (caseId, updater) => {
@@ -259,6 +329,9 @@ export default function CasesProvider({ session, children }) {
         loadCaseNotes,
         addNote,
         removeNote,
+        loadCaseDocuments,
+        addDocument,
+        loadDocumentFile,
         getDetails,
         updateDetails,
       }}
