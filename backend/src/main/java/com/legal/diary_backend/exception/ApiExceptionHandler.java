@@ -39,6 +39,12 @@ public class ApiExceptionHandler {
         return error(HttpStatus.BAD_REQUEST, exception.getMessage());
     }
 
+    // 400: invalid argument such as an unsupported role name.
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ErrorResponse> handleIllegalArgument(IllegalArgumentException exception) {
+        return error(HttpStatus.BAD_REQUEST, exception.getMessage());
+    }
+
     // 401: wrong email or password, or a switched-off account.
     @ExceptionHandler(InvalidLoginException.class)
     public ResponseEntity<ErrorResponse> handleInvalidLogin(InvalidLoginException exception) {
@@ -60,6 +66,12 @@ public class ApiExceptionHandler {
     // 409: a case with the same case number already exists.
     @ExceptionHandler(DuplicateCaseException.class)
     public ResponseEntity<ErrorResponse> handleDuplicateCase(DuplicateCaseException exception) {
+        return error(HttpStatus.CONFLICT, exception.getMessage());
+    }
+
+    // 409: a user with the same email already exists.
+    @ExceptionHandler(DuplicateUserException.class)
+    public ResponseEntity<ErrorResponse> handleDuplicateUser(DuplicateUserException exception) {
         return error(HttpStatus.CONFLICT, exception.getMessage());
     }
 

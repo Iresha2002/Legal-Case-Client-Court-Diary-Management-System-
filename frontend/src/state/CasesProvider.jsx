@@ -1,8 +1,46 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { createCase, listCases, updateCase as updateCaseApi } from '../api/cases.js';
+import { createCaseHearing, listCalendarHearings, updateHearing } from '../api/hearings.js';
+import { createCaseNote, deleteNote as deleteNoteApi, listCaseNotes } from '../api/notes.js';
 import { CasesContext } from './casesContext.js';
 
 const EMPTY_DETAILS = { hearings: [], notes: [], documents: [] };
+
+function serializeNoteText(values) {
+  return JSON.stringify({
+    title: values.title || '',
+    date: values.date || '',
+    tag: values.tag || '',
+    content: values.content || '',
+  });
+}
+
+function toNoteModel(apiNote) {
+  const createdDate = apiNote.createdAt ? apiNote.createdAt.slice(0, 10) : '';
+  try {
+    const parsed = JSON.parse(apiNote.noteText);
+    if (parsed && typeof parsed === 'object' && 'content' in parsed) {
+      return {
+        id: apiNote.id,
+        title: parsed.title || 'Diary Note',
+        date: parsed.date || createdDate,
+        tag: parsed.tag || 'General',
+        content: parsed.content || '',
+        writtenByName: apiNote.writtenByName,
+      };
+    }
+  } catch {
+    // Plain-text note saved directly via API
+  }
+  return {
+    id: apiNote.id,
+    title: 'Diary Note',
+    date: createdDate,
+    tag: 'General',
+    content: apiNote.noteText || '',
+    writtenByName: apiNote.writtenByName,
+  };
+}
 
 function toUiStatus(status, lifecycleStatus) {
   if (status === 'past' || lifecycleStatus === 'Closed') return 'Closed';
@@ -35,6 +73,19 @@ function toCaseModel(apiCase, extras = {}) {
   };
 }
 
+function toHearingModel(apiHearing) {
+  const time = apiHearing.hearingTime ? String(apiHearing.hearingTime).slice(0, 5) : '';
+  return {
+    id: apiHearing.id,
+    date: apiHearing.hearingDate,
+    time,
+    courtRoom: apiHearing.courtRoomNo ?? '',
+    judge: apiHearing.judge ?? '',
+    summary: apiHearing.purpose ?? '',
+    status: apiHearing.purpose ? 'Completed' : 'Upcoming',
+  };
+}
+
 function toApiPayload(values) {
   const { status, lifecycleStatus } = toBackendStatus(values.status);
   return {
@@ -47,10 +98,11 @@ function toApiPayload(values) {
     status,
     lifecycleStatus,
     clientId: Number(values.clientId),
+    leadLawyerId: values.lawyer ? Number(values.lawyer) : null,
   };
 }
 
-// Keeps the cases, and each case's hearings, diary notes and documents, backed by /api/v1/cases.
+// Keeps the cases, and each case's hearings, diary notes and documents, backed by /api/v1/cases & /api/v1/hearings.
 export default function CasesProvider({ session, children }) {
   const [cases, setCases] = useState([]);
   const [details, setDetails] = useState({});
@@ -59,10 +111,17 @@ export default function CasesProvider({ session, children }) {
 
   useEffect(() => {
     let active = true;
-    listCases(session.token)
-      .then((data) => {
+    Promise.all([listCases(session.token), listCalendarHearings(session.token)])
+      .then(([caseData, hearingData]) => {
         if (!active) return;
-        setCases(data.map((item) => toCaseModel(item)));
+        setCases(caseData.map((item) => toCaseModel(item)));
+        const nextDetails = {};
+        hearingData.forEach((h) => {
+          const key = h.caseNumber;
+          if (!nextDetails[key]) nextDetails[key] = { ...EMPTY_DETAILS, hearings: [] };
+          nextDetails[key].hearings.push(toHearingModel(h));
+        });
+        setDetails(nextDetails);
         setLoadError('');
       })
       .catch((error) => {
@@ -100,6 +159,87 @@ export default function CasesProvider({ session, children }) {
     }
   };
 
+  const addHearing = async (caseNumber, values) => {
+    const existing = cases.find((item) => item.id === caseNumber);
+    if (!existing?.backendId) {
+      throw new Error('Case not found.');
+    }
+    const saved = await createCaseHearing(session.token, existing.backendId, {
+      hearingDate: values.date,
+      hearingTime: values.time.length === 5 ? `${values.time}:00` : values.time,
+      courtRoomNo: values.courtRoom,
+      judge: values.judge,
+      purpose: null,
+    });
+    const model = toHearingModel(saved);
+    setDetails((all) => {
+      const current = all[caseNumber] ?? EMPTY_DETAILS;
+      return { ...all, [caseNumber]: { ...current, hearings: [...current.hearings, model] } };
+    });
+  };
+
+  const updateHearingSummary = async (caseNumber, hearing, summary) => {
+    const updated = await updateHearing(session.token, hearing.id, {
+      hearingDate: hearing.date,
+      hearingTime: hearing.time.length === 5 ? `${hearing.time}:00` : hearing.time,
+      courtRoomNo: hearing.courtRoom,
+      judge: hearing.judge,
+      purpose: summary,
+    });
+    const model = toHearingModel(updated);
+    setDetails((all) => {
+      const current = all[caseNumber] ?? EMPTY_DETAILS;
+      return {
+        ...all,
+        [caseNumber]: {
+          ...current,
+          hearings: current.hearings.map((h) => (h.id === hearing.id ? model : h)),
+        },
+      };
+    });
+  };
+
+  const loadCaseNotes = useCallback(
+    async (caseNumber) => {
+      const existing = cases.find((item) => item.id === caseNumber);
+      if (!existing?.backendId) return;
+      const data = await listCaseNotes(session.token, existing.backendId);
+      const models = data.map((n) => toNoteModel(n));
+      setDetails((all) => {
+        const current = all[caseNumber] ?? EMPTY_DETAILS;
+        return { ...all, [caseNumber]: { ...current, notes: models } };
+      });
+    },
+    [cases, session.token],
+  );
+
+  const addNote = async (caseNumber, values) => {
+    const existing = cases.find((item) => item.id === caseNumber);
+    if (!existing?.backendId) {
+      throw new Error('Case not found.');
+    }
+    const saved = await createCaseNote(session.token, existing.backendId, {
+      noteText: serializeNoteText(values),
+      hearingId: null,
+    });
+    const model = toNoteModel(saved);
+    setDetails((all) => {
+      const current = all[caseNumber] ?? EMPTY_DETAILS;
+      return { ...all, [caseNumber]: { ...current, notes: [model, ...current.notes] } };
+    });
+  };
+
+  const removeNote = async (caseNumber, noteId) => {
+    await deleteNoteApi(session.token, noteId);
+    setDetails((all) => {
+      const current = all[caseNumber] ?? EMPTY_DETAILS;
+      return {
+        ...all,
+        [caseNumber]: { ...current, notes: current.notes.filter((n) => n.id !== noteId) },
+      };
+    });
+  };
+
   const getDetails = (caseId) => details[caseId] ?? EMPTY_DETAILS;
 
   const updateDetails = (caseId, updater) => {
@@ -107,7 +247,22 @@ export default function CasesProvider({ session, children }) {
   };
 
   return (
-    <CasesContext.Provider value={{ cases, loading, loadError, addCase, updateCase, getDetails, updateDetails }}>
+    <CasesContext.Provider
+      value={{
+        cases,
+        loading,
+        loadError,
+        addCase,
+        updateCase,
+        addHearing,
+        updateHearingSummary,
+        loadCaseNotes,
+        addNote,
+        removeNote,
+        getDetails,
+        updateDetails,
+      }}
+    >
       {children}
     </CasesContext.Provider>
   );
