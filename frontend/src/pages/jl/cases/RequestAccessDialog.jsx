@@ -17,7 +17,13 @@ export default function RequestAccessDialog({ caseItem, onSend, onClose }) {
       setError('Explain why you need access to this case.');
       return;
     }
-    onSend({ caseId: caseItem.id, assignedTo: caseItem.lawyer, access, reason: reason.trim() });
+    onSend({
+      backendCaseId: caseItem.backendId,
+      caseId: caseItem.id,
+      assignedTo: caseItem.lawyer,
+      access,
+      reason: reason.trim(),
+    });
   };
 
   return (

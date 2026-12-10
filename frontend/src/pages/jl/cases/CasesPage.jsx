@@ -31,10 +31,14 @@ export default function CasesPage() {
   const [requestingCase, setRequestingCase] = useState(null); // case shown in the Request Access dialog
   const [sentRequest, setSentRequest] = useState(null); // last request sent, shown in the banner
 
-  const handleSendRequest = (values) => {
-    sendRequest(values);
-    setSentRequest(values);
-    setRequestingCase(null);
+  const handleSendRequest = async (values) => {
+    try {
+      await sendRequest(values);
+      setSentRequest(values);
+      setRequestingCase(null);
+    } catch {
+      // Keep dialog open if request fails.
+    }
   };
 
   // Restricted cases: "Request Access", or "View Request" when a request is already waiting.

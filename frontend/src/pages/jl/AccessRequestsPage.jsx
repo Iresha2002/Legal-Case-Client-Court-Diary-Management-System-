@@ -60,10 +60,15 @@ export default function AccessRequestsPage() {
     { id: 'mine', label: `My Requests (${pending(mine)})` },
   ];
 
-  const decide = (request, status) => {
-    decideRequest(request.id, status);
-    toastCount.current += 1;
-    setToast({ id: toastCount.current, text: `Request from ${request.requestedBy} ${status.toLowerCase()}` });
+  const decide = async (request, status) => {
+    try {
+      await decideRequest(request.id, status);
+      toastCount.current += 1;
+      setToast({ id: toastCount.current, text: `Request from ${request.requestedBy} ${status.toLowerCase()}` });
+    } catch (error) {
+      toastCount.current += 1;
+      setToast({ id: toastCount.current, text: error.message || 'Could not update request' });
+    }
   };
 
   return (
