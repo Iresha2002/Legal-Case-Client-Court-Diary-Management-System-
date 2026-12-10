@@ -33,7 +33,50 @@ function SummaryBox({ title, text, bordered = false }) {
 // One hearing in the Court Calendar day list and the date dialog (Figma 04.1, 04.2, 04.6 - 04.8):
 // case, client, time, court, the previous hearing's summary, this hearing's summary once it
 // is completed, and an Open Case button.
-export default function HearingCard({ entry, showStatus = false, highlighted = false, onOpenCase }) {
+export default function HearingCard({ entry, showStatus = false, highlighted = false, onOpenCase, onOpenReminders }) {
+  if (entry.kind === 'reminder') {
+    const { reminder, hearing } = entry;
+    const done = reminder.status === 'Completed';
+    return (
+      <article
+        className={`flex flex-col gap-2 rounded-md border bg-bg-surface p-4 ${
+          highlighted ? 'border-border-strong' : 'border-border-default'
+        }`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-body font-semibold text-text-primary">{reminder.title}</h3>
+            <Badge>{reminder.reminderType}</Badge>
+          </div>
+          {showStatus && <Badge variant={done ? 'outline' : 'muted'}>{reminder.status}</Badge>}
+        </div>
+
+        <Line
+          parts={[
+            reminder.caseNumber || null,
+            reminder.clientName || null,
+            formatTime(hearing.time),
+          ]}
+          className="text-caption text-text-secondary"
+        />
+        {reminder.notes && <SummaryBox title="REMINDER NOTES" text={reminder.notes} />}
+
+        <div className="flex flex-wrap gap-2">
+          {reminder.caseNumber && (
+            <Button type="button" variant="secondary" fullWidth={false} onClick={() => onOpenCase(reminder.caseNumber)}>
+              Open Case
+            </Button>
+          )}
+          {onOpenReminders && (
+            <Button type="button" variant="secondary" fullWidth={false} onClick={onOpenReminders}>
+              Open Reminders
+            </Button>
+          )}
+        </div>
+      </article>
+    );
+  }
+
   const { caseItem, hearing, number, previous } = entry;
   const done = hearing.status === 'Completed';
 

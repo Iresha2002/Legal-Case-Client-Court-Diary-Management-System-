@@ -1,6 +1,7 @@
-import { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { listReminders } from '../../../api/reminders.js';
 import Button from '../../../components/ui/Button.jsx';
 import Modal from '../../../components/ui/Modal.jsx';
 import { useCases } from '../../../state/casesContext.js';
@@ -30,21 +31,37 @@ const arrowButton =
 // The view and date are kept in the URL (?view=week&date=2026-09-15), so a reload keeps them.
 // Hearings come from the cases data, so hearings scheduled on Case Details show up here.
 export default function CourtCalendarPage() {
+  const { session } = useOutletContext();
   const { cases, getDetails } = useCases();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [openDay, setOpenDay] = useState(null); // "yyyy-mm-dd" of the date dialog, or null
+  const [reminders, setReminders] = useState([]);
+
+  useEffect(() => {
+    if (!session?.token) return undefined;
+    let active = true;
+    listReminders(session.token)
+      .then((data) => {
+        if (active) setReminders(data);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [session?.token]);
 
   const today = new Date();
   const todayValue = toDateValue(today);
   const view = VIEWS.includes(searchParams.get('view')) ? searchParams.get('view') : 'month';
   const date = fromDateValue(searchParams.get('date')) ?? today;
 
-  const byDate = groupByDate(collectHearings(cases, getDetails));
+  const byDate = groupByDate(collectHearings(cases, getDetails, reminders));
   const entriesOn = (value) => byDate.get(value) ?? [];
 
   const show = (nextView, nextDate) => setSearchParams({ view: nextView, date: toDateValue(nextDate) });
   const openCase = (caseId) => navigate(`/cases/${caseId}`);
+  const openReminders = () => navigate('/reminders');
 
   let title = monthTitle(date);
   let subtitle = null;
@@ -118,7 +135,7 @@ export default function CourtCalendarPage() {
 
         {view === 'month' && <MonthView date={date} byDate={byDate} todayValue={todayValue} onOpenDay={setOpenDay} />}
         {view === 'week' && <WeekView date={date} byDate={byDate} todayValue={todayValue} onOpenDay={setOpenDay} />}
-        {view === 'day' && <DayView entries={entriesOn(toDateValue(date))} onOpenCase={openCase} />}
+        {view === 'day' && <DayView entries={entriesOn(toDateValue(date))} onOpenCase={openCase} onOpenReminders={openReminders} />}
       </section>
 
       {openDay && (
@@ -129,7 +146,7 @@ export default function CourtCalendarPage() {
         >
           <div className="flex flex-col gap-3">
             {dialogEntries.map((entry) => (
-              <HearingCard key={entry.key} entry={entry} showStatus onOpenCase={openCase} />
+              <HearingCard key={entry.key} entry={entry} showStatus onOpenCase={openCase} onOpenReminders={openReminders} />
             ))}
           </div>
         </Modal>

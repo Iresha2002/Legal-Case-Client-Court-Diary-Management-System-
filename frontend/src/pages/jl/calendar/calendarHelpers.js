@@ -88,27 +88,41 @@ export function dayTitle(date) {
   return `${WEEKDAYS_LONG[weekdayIndex(date)]}, ${formatDate(toDateValue(date))}`;
 }
 
-// "1 hearing", "2 hearings"
+// "1 item", "2 items" (or hearings when all entries are hearings).
 export function hearingCount(count) {
-  return `${count} ${count === 1 ? 'hearing' : 'hearings'}`;
+  return `${count} ${count === 1 ? 'event' : 'events'}`;
 }
 
-// Every hearing of the user's cases, oldest first, as
-// { key, caseItem, hearing, number (Hearing 1, 2...), previous (the hearing before it, or null) }.
-export function collectHearings(cases, getDetails) {
-  return cases
+// Every hearing of the user's cases plus personal reminders, oldest first.
+export function collectHearings(cases, getDetails, reminders = []) {
+  const hearingEntries = cases
     .filter((item) => item.assignedToMe)
     .flatMap((item) => {
       const { hearings } = getDetails(item.id);
       return hearings.map((hearing, index) => ({
+        kind: 'hearing',
         key: `${item.id}-${hearing.id}`,
         caseItem: item,
         hearing,
         number: index + 1,
         previous: hearings[index - 1] ?? null,
       }));
-    })
-    .sort((a, b) => `${a.hearing.date} ${a.hearing.time}`.localeCompare(`${b.hearing.date} ${b.hearing.time}`));
+    });
+
+  const reminderEntries = reminders.map((r) => ({
+    kind: 'reminder',
+    key: `reminder-${r.id}`,
+    reminder: r,
+    hearing: {
+      date: r.reminderDate,
+      time: r.reminderTime ? String(r.reminderTime).slice(0, 5) : '',
+      status: r.status,
+    },
+  }));
+
+  return [...hearingEntries, ...reminderEntries].sort((a, b) =>
+    `${a.hearing.date} ${a.hearing.time}`.localeCompare(`${b.hearing.date} ${b.hearing.time}`),
+  );
 }
 
 // Groups the hearings by date: Map { "2026-09-22" => [entry, entry] }.

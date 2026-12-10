@@ -6,14 +6,27 @@ import { WEEKDAYS_SHORT, monthDays, weekDays } from './calendarHelpers.js';
 const MAX_CHIPS = 2; // hearings shown in a month cell before "+N more"
 
 // Completed hearings are grey and upcoming ones black, like the Figma month view.
+// Reminders use a subtle bordered pill so they stand out from hearings.
 function chipClass(entry) {
+  if (entry.kind === 'reminder') {
+    return entry.hearing.status === 'Completed'
+      ? 'border border-border-default bg-bg-page text-text-secondary hover:opacity-80'
+      : 'border border-border-strong bg-bg-surface text-text-primary hover:bg-bg-page';
+  }
   return entry.hearing.status === 'Completed'
     ? 'bg-border-default text-text-primary hover:opacity-80'
     : 'bg-action-primary text-text-inverse hover:bg-action-primary/85';
 }
 
 function hearingLabel(entry) {
+  if (entry.kind === 'reminder') {
+    return `${entry.reminder.title}, reminder, ${entry.hearing.status.toLowerCase()}`;
+  }
   return `${entry.caseItem.id}, hearing ${entry.number}, ${entry.hearing.status.toLowerCase()}`;
+}
+
+function chipText(entry) {
+  return entry.kind === 'reminder' ? entry.reminder.title : entry.caseItem.id;
 }
 
 // Figma "JL 04 Court Calendar" month grid. Clicking a hearing opens that day's hearings.
@@ -61,7 +74,7 @@ export function MonthView({ date, byDate, todayValue, onOpenDay }) {
                     aria-label={hearingLabel(entry)}
                     className={`truncate rounded-sm px-2 py-1 text-left text-caption font-medium ${chipClass(entry)}`}
                   >
-                    {entry.caseItem.id}
+                    {chipText(entry)}
                   </button>
                 ))}
                 {entries.length > MAX_CHIPS && (
@@ -116,9 +129,11 @@ export function WeekView({ date, byDate, todayValue, onOpenDay }) {
                     className="flex flex-col items-start gap-1 rounded-sm border-l-2 border-action-primary bg-bg-page p-2 text-left hover:bg-border-default"
                   >
                     <span className="text-caption text-text-secondary">{formatTime(entry.hearing.time)}</span>
-                    <span className="text-body font-medium text-text-primary">{entry.caseItem.id}</span>
-                    <Badge>{entry.caseItem.type}</Badge>
-                    <span className="text-caption text-text-secondary">{entry.hearing.courtRoom}</span>
+                    <span className="text-body font-medium text-text-primary">{chipText(entry)}</span>
+                    <Badge>{entry.kind === 'reminder' ? entry.reminder.reminderType : entry.caseItem.type}</Badge>
+                    <span className="text-caption text-text-secondary">
+                      {entry.kind === 'reminder' ? entry.reminder.clientName || 'Reminder' : entry.hearing.courtRoom}
+                    </span>
                   </button>
                 ))}
               </div>
@@ -130,10 +145,10 @@ export function WeekView({ date, byDate, todayValue, onOpenDay }) {
   );
 }
 
-// Figma "JL 04.6 - 04.8 Day" view: the day's hearings with time on the left and full details.
-export function DayView({ entries, onOpenCase }) {
+// Figma "JL 04.6 - 04.8 Day" view: the day's hearings and reminders with time on the left and full details.
+export function DayView({ entries, onOpenCase, onOpenReminders }) {
   if (entries.length === 0) {
-    return <p className="py-10 text-center text-body text-text-secondary">No hearings on this day.</p>;
+    return <p className="py-10 text-center text-body text-text-secondary">No hearings or reminders on this day.</p>;
   }
 
   return (
@@ -142,9 +157,11 @@ export function DayView({ entries, onOpenCase }) {
         <li key={entry.key} className="grid grid-cols-1 gap-3 sm:grid-cols-[96px_1fr]">
           <div className="flex flex-col sm:items-end sm:pt-4">
             <span className="text-body font-semibold text-text-primary">{formatTime(entry.hearing.time) || '—'}</span>
-            <span className="text-caption text-text-secondary">Hearing {entry.number}</span>
+            <span className="text-caption text-text-secondary">
+              {entry.kind === 'reminder' ? 'Reminder' : `Hearing ${entry.number}`}
+            </span>
           </div>
-          <HearingCard entry={entry} highlighted onOpenCase={onOpenCase} />
+          <HearingCard entry={entry} highlighted onOpenCase={onOpenCase} onOpenReminders={onOpenReminders} />
         </li>
       ))}
     </ol>
