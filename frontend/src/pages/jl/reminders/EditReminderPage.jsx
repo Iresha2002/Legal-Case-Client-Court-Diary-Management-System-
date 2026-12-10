@@ -22,8 +22,8 @@ export default function EditReminderPage() {
     );
   }
 
-  const handleSubmit = (values) => {
-    updateReminder(reminder.id, values);
+  const handleSubmit = async (values) => {
+    await updateReminder(reminder.id, values);
     navigate('/reminders', { state: { message: 'Reminder updated' } });
   };
 

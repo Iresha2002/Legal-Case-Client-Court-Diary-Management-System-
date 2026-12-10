@@ -120,9 +120,13 @@ export default function RemindersPage() {
     {
       label: 'Mark as Complete',
       icon: CircleCheck,
-      onSelect: () => {
-        completeReminder(reminder.id);
-        showToast('Reminder marked as complete');
+      onSelect: async () => {
+        try {
+          await completeReminder(reminder.id);
+          showToast('Reminder marked as complete');
+        } catch (error) {
+          showToast(error.message || 'Could not update reminder');
+        }
       },
     },
     { label: 'Edit', icon: Pencil, onSelect: () => navigate(`/reminders/${reminder.id}/edit`) },
@@ -133,18 +137,26 @@ export default function RemindersPage() {
     {
       label: 'Mark as Upcoming',
       icon: RotateCcw,
-      onSelect: () => {
-        reopenReminder(reminder.id);
-        showToast('Reminder moved back to upcoming');
+      onSelect: async () => {
+        try {
+          await reopenReminder(reminder.id);
+          showToast('Reminder moved back to upcoming');
+        } catch (error) {
+          showToast(error.message || 'Could not update reminder');
+        }
       },
     },
     deleteItem(reminder),
   ];
 
-  const confirmDelete = () => {
-    deleteReminder(deleting.id);
-    setDeleting(null);
-    showToast('Reminder deleted');
+  const confirmDelete = async () => {
+    try {
+      await deleteReminder(deleting.id);
+      setDeleting(null);
+      showToast('Reminder deleted');
+    } catch (error) {
+      showToast(error.message || 'Could not delete reminder');
+    }
   };
 
   return (

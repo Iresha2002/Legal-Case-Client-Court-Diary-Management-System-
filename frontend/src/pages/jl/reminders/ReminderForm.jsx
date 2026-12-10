@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Search } from 'lucide-react';
 import Button from '../../../components/ui/Button.jsx';
 import SelectField from '../../../components/ui/SelectField.jsx';
 import TextAreaField from '../../../components/ui/TextAreaField.jsx';
 import TextField from '../../../components/ui/TextField.jsx';
-import { clients } from '../../../mocks/mockClients.js';
+import { listClients } from '../../../api/clients.js';
+import { getSession } from '../../../auth/session.js';
 import { useCases } from '../../../state/casesContext.js';
 import { REMINDER_TYPES, isInFuture } from './reminderOptions.js';
 
@@ -39,9 +40,23 @@ export default function ReminderForm({ initialValues, submitLabel, onSubmit, onC
   const { cases } = useCases();
   const [form, setForm] = useState(() => toFormValues(initialValues));
   const [errors, setErrors] = useState({});
+  const [clientNames, setClientNames] = useState([]);
+
+  useEffect(() => {
+    const session = getSession();
+    if (!session?.token) return undefined;
+    let active = true;
+    listClients(session.token)
+      .then((data) => {
+        if (active) setClientNames(data.map((c) => c.fullName));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const myCases = cases.filter((c) => c.assignedToMe);
-  const clientNames = clients.map((c) => c.name);
 
   const setField = (name, value) => {
     setForm((current) => ({ ...current, [name]: value }));
