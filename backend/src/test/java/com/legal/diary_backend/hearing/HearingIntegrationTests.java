@@ -103,11 +103,11 @@ class HearingIntegrationTests {
                         .header("Authorization", token1))
                 .andExpect(status().isForbidden());
 
-        // Junior 1's calendar shows h1 but NOT h2
+        // Junior 1's calendar shows h1 (assignedToMe=true) and h2 (assignedToMe=false)
         mockMvc.perform(get("/api/v1/hearings").header("Authorization", token1))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].id", hasItem(h1.getId().intValue())))
-                .andExpect(jsonPath("$[*].id", not(hasItem(h2.getId().intValue()))));
+                .andExpect(jsonPath("$[?(@.id==" + h1.getId() + ")].assignedToMe", hasItem(true)))
+                .andExpect(jsonPath("$[?(@.id==" + h2.getId() + ")].assignedToMe", hasItem(false)));
 
         // Senior Lawyer sees both h1 and h2 (with assignedToMe=false since senior is not assigned)
         mockMvc.perform(get("/api/v1/hearings").header("Authorization", bearer(senior, AppRole.SENIOR_LAWYER)))

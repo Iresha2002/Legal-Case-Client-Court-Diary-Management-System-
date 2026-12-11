@@ -123,7 +123,7 @@ export default function CourtCalendarPage() {
           </span>
           <span className="flex items-center gap-1.5">
             <span className="size-3 rounded-sm bg-action-primary" aria-hidden="true" />
-            Other Chamber Hearings
+            Other Hearings
           </span>
           <span className="flex items-center gap-1.5">
             <span className="size-3 rounded-sm bg-border-default" aria-hidden="true" />

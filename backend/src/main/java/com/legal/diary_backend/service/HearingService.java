@@ -46,15 +46,8 @@ public class HearingService {
                 .map(assignment -> assignment.getLegalCase().getId())
                 .collect(Collectors.toSet());
 
-        if (currentUser.role() == AppRole.SENIOR_LAWYER) {
-            return allHearings.stream()
-                    .map(hearing -> HearingResponse.from(hearing, myCaseIds.contains(hearing.getLegalCase().getId())))
-                    .toList();
-        }
-
         return allHearings.stream()
-                .filter(hearing -> myCaseIds.contains(hearing.getLegalCase().getId()))
-                .map(hearing -> HearingResponse.from(hearing, true))
+                .map(hearing -> HearingResponse.from(hearing, myCaseIds.contains(hearing.getLegalCase().getId())))
                 .toList();
     }
 
