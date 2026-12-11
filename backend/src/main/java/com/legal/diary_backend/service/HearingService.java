@@ -46,8 +46,17 @@ public class HearingService {
                 .map(assignment -> assignment.getLegalCase().getId())
                 .collect(Collectors.toSet());
 
+        boolean isSenior = currentUser.role() == AppRole.SENIOR_LAWYER;
         return allHearings.stream()
-                .map(hearing -> HearingResponse.from(hearing, myCaseIds.contains(hearing.getLegalCase().getId())))
+                .map(hearing -> {
+                    Long cId = hearing.getLegalCase().getId();
+                    boolean assignedToMe = myCaseIds.contains(cId);
+                    String assignedLawyer = caseAssignmentRepository.findByLegalCase_Id(cId).stream()
+                            .findFirst()
+                            .map(a -> a.getUser().getName())
+                            .orElse("");
+                    return HearingResponse.from(hearing, assignedToMe, assignedLawyer, assignedToMe || isSenior);
+                })
                 .toList();
     }
 
