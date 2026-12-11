@@ -5,10 +5,14 @@ import { WEEKDAYS_SHORT, monthDays, weekDays } from './calendarHelpers.js';
 
 const MAX_CHIPS = 2; // hearings shown in a month cell before "+N more"
 
-// Completed hearings are grey and upcoming ones black, like the Figma month view.
+// Completed hearings are grey; my assigned upcoming hearings are blue so they stand out
+// from other chamber hearings (dark).
 function chipClass(entry) {
-  return entry.hearing.status === 'Completed'
-    ? 'bg-border-default text-text-primary hover:opacity-80'
+  if (entry.hearing.status === 'Completed') {
+    return 'bg-border-default text-text-primary hover:opacity-80';
+  }
+  return entry.hearing.assignedToMe !== false
+    ? 'bg-blue-600 text-white hover:bg-blue-700'
     : 'bg-action-primary text-text-inverse hover:bg-action-primary/85';
 }
 
@@ -113,7 +117,9 @@ export function WeekView({ date, byDate, todayValue, onOpenDay }) {
                     type="button"
                     onClick={() => onOpenDay(value)}
                     aria-label={hearingLabel(entry)}
-                    className="flex flex-col items-start gap-1 rounded-sm border-l-2 border-action-primary bg-bg-page p-2 text-left hover:bg-border-default"
+                    className={`flex flex-col items-start gap-1 rounded-sm border-l-2 bg-bg-page p-2 text-left hover:bg-border-default ${
+                      entry.hearing.assignedToMe !== false ? 'border-blue-600' : 'border-action-primary'
+                    }`}
                   >
                     <span className="text-caption text-text-secondary">{formatTime(entry.hearing.time)}</span>
                     <span className="text-body font-medium text-text-primary">{entry.caseItem.id}</span>

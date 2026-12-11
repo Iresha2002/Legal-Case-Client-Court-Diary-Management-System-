@@ -97,7 +97,6 @@ export function hearingCount(count) {
 // { key, caseItem, hearing, number (Hearing 1, 2...), previous (the hearing before it, or null) }.
 export function collectHearings(cases, getDetails) {
   return cases
-    .filter((item) => item.assignedToMe)
     .flatMap((item) => {
       const { hearings } = getDetails(item.id);
       return hearings.map((hearing, index) => ({

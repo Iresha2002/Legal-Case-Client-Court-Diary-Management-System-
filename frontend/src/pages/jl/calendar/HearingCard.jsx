@@ -47,21 +47,33 @@ export default function HearingCard({ entry, showStatus = false, highlighted = f
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="text-body font-semibold text-text-primary">{caseItem.id}</h3>
           <Badge>{caseItem.type}</Badge>
+          {hearing.assignedToMe !== false && (
+            <span className="rounded-sm bg-blue-600 px-2 py-0.5 text-caption font-medium text-white">Assigned to me</span>
+          )}
           {showStatus && <span className="text-body text-text-secondary">Hearing {number}</span>}
         </div>
         {showStatus && <Badge variant={done ? 'outline' : 'dark'}>{done ? 'Completed' : 'Upcoming'}</Badge>}
       </div>
 
-      <Line parts={[caseItem.clientName, formatTime(hearing.time)]} className="text-caption text-text-secondary" />
+      <Line
+        parts={[
+          caseItem.clientName ? `Client: ${caseItem.clientName}` : null,
+          hearing.assignedLawyer ? `Lawyer: ${hearing.assignedLawyer}` : null,
+          formatTime(hearing.time),
+        ]}
+        className="text-caption text-text-secondary"
+      />
       <Line parts={[caseItem.court, hearing.courtRoom, hearing.judge]} className="text-caption text-text-primary" />
 
-      {previous?.summary && (
+      {hearing.assignedToMe !== false && previous?.summary && (
         <SummaryBox
           title={`PREVIOUS HEARING SUMMARY  |  Hearing ${number - 1}, ${formatDate(previous.date, { short: true })}`}
           text={previous.summary}
         />
       )}
-      {done && hearing.summary && <SummaryBox title="THIS HEARING'S SUMMARY" text={hearing.summary} bordered />}
+      {hearing.assignedToMe !== false && done && hearing.summary && (
+        <SummaryBox title="THIS HEARING'S SUMMARY" text={hearing.summary} bordered />
+      )}
 
       <div>
         <Button type="button" variant="secondary" fullWidth={false} onClick={() => onOpenCase(caseItem.id)}>
