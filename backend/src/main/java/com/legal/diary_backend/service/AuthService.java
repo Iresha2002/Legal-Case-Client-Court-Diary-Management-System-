@@ -22,15 +22,20 @@ public class AuthService {
     private final UserRepository users;
     private final PasswordService passwordService;
     private final JwtService jwtService;
+    private final ActivityHistoryService activityHistoryService;
 
-    public AuthService(UserRepository users, PasswordService passwordService, JwtService jwtService) {
+    public AuthService(
+            UserRepository users,
+            PasswordService passwordService,
+            JwtService jwtService,
+            ActivityHistoryService activityHistoryService) {
         this.users = users;
         this.passwordService = passwordService;
         this.jwtService = jwtService;
+        this.activityHistoryService = activityHistoryService;
     }
 
-    // A transaction keeps the database session open so user.getRole() can be loaded.
-    @Transactional(readOnly = true)
+    @Transactional
     public LoginResponse login(LoginRequest request) {
         User user = users.findByEmailIgnoreCase(request.email().trim())
                 .orElseThrow(() -> new InvalidLoginException(INVALID_LOGIN_MESSAGE));
@@ -48,6 +53,7 @@ public class AuthService {
         }
 
         JwtService.IssuedToken issued = jwtService.createToken(user.getId(), role);
+        activityHistoryService.record("view", user, null, null, "Signed in");
         return new LoginResponse(issued.token(), issued.expiresAt(), user.getId(), user.getName(), role.authority());
     }
 }

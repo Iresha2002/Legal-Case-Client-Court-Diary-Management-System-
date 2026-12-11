@@ -1,11 +1,39 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useOutletContext } from 'react-router-dom';
 import { ArrowDown, ArrowUp, CalendarDays, FileText, Lock, Users } from 'lucide-react';
+import { listActivityHistory } from '../../../api/activity.js';
 import Pagination from '../../../components/ui/Pagination.jsx';
-import { activity } from '../../../mocks/mockActivity.js';
 import { useCases } from '../../../state/casesContext.js';
 import { formatDate, toDateValue } from '../../../utils/format.js';
 import { ACTIVITY_ACTIONS } from './activityActions.js';
+
+function mapActionKey(item) {
+  const details = item.newValue || '';
+  if (item.activity === 'upload') return 'documentUploaded';
+  if (item.activity === 'download') return 'documentDownloaded';
+  if (item.activity === 'view' && details === 'Signed in') return 'login';
+  if (item.activity === 'edit' && details.startsWith('Access Granted')) return 'accessGranted';
+  if (item.activity === 'add' && details.startsWith('Added diary note')) return 'noteAdded';
+  return 'caseUpdated';
+}
+
+function toActivityModel(item) {
+  const action = mapActionKey(item);
+  return {
+    id: item.id,
+    date: item.date,
+    time: item.time ? String(item.time).slice(0, 5) : '',
+    action,
+    details: item.newValue || item.activity,
+    target: item.caseNumber
+      ? {
+          kind: action.startsWith('document') ? 'document' : 'case',
+          caseId: item.caseNumber,
+          label: item.caseNumber,
+        }
+      : null,
+  };
+}
 
 const PAGE_SIZE = 8;
 const SUMMARY_DAYS = 30;
@@ -56,9 +84,26 @@ function TargetLink({ target, openableCaseIds }) {
 // Figma "JL 07 My Activity History": counts for the last 30 days, then every activity,
 // newest first (click Date & Time to switch the order), 8 per page.
 export default function ActivityHistoryPage() {
+  const { session } = useOutletContext();
   const { cases } = useCases();
+  const [activity, setActivity] = useState([]);
   const [newestFirst, setNewestFirst] = useState(true);
   const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    if (!session?.token) return undefined;
+    let active = true;
+    listActivityHistory(session.token)
+      .then((data) => {
+        if (active) setActivity(data.map(toActivityModel));
+      })
+      .catch(() => {
+        // Keep empty list if request fails.
+      });
+    return () => {
+      active = false;
+    };
+  }, [session?.token]);
 
   const since = new Date();
   since.setDate(since.getDate() - SUMMARY_DAYS);

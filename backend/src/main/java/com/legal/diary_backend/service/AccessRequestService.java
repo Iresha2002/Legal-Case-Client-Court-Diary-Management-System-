@@ -27,19 +27,22 @@ public class AccessRequestService {
     private final CaseAssignmentRepository caseAssignmentRepository;
     private final UserRepository userRepository;
     private final CaseService caseService;
+    private final ActivityHistoryService activityHistoryService;
 
     public AccessRequestService(
             AccessRequestRepository accessRequestRepository,
             LegalCaseRepository legalCaseRepository,
             CaseAssignmentRepository caseAssignmentRepository,
             UserRepository userRepository,
-            CaseService caseService
+            CaseService caseService,
+            ActivityHistoryService activityHistoryService
     ) {
         this.accessRequestRepository = accessRequestRepository;
         this.legalCaseRepository = legalCaseRepository;
         this.caseAssignmentRepository = caseAssignmentRepository;
         this.userRepository = userRepository;
         this.caseService = caseService;
+        this.activityHistoryService = activityHistoryService;
     }
 
     @Transactional(readOnly = true)
@@ -122,6 +125,12 @@ public class AccessRequestService {
                 && !caseAssignmentRepository.existsByLegalCase_IdAndUser_Id(
                         ar.getLegalCase().getId(), ar.getRequester().getId())) {
             caseAssignmentRepository.save(new CaseAssignment(ar.getLegalCase(), ar.getRequester(), "support"));
+            activityHistoryService.record(
+                    "edit",
+                    ar.getRequester(),
+                    ar.getLegalCase(),
+                    null,
+                    "Access Granted: " + ar.getRequestedAccess() + " by " + decider.getName());
         }
 
         return toResponse(saved);
