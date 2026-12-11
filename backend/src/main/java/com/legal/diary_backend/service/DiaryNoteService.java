@@ -24,18 +24,21 @@ public class DiaryNoteService {
     private final HearingRepository hearingRepository;
     private final UserRepository userRepository;
     private final CaseService caseService;
+    private final ActivityHistoryService activityHistoryService;
 
     public DiaryNoteService(
             DiaryNoteRepository diaryNoteRepository,
             LegalCaseRepository legalCaseRepository,
             HearingRepository hearingRepository,
             UserRepository userRepository,
-            CaseService caseService) {
+            CaseService caseService,
+            ActivityHistoryService activityHistoryService) {
         this.diaryNoteRepository = diaryNoteRepository;
         this.legalCaseRepository = legalCaseRepository;
         this.hearingRepository = hearingRepository;
         this.userRepository = userRepository;
         this.caseService = caseService;
+        this.activityHistoryService = activityHistoryService;
     }
 
     @Transactional(readOnly = true)
@@ -65,7 +68,10 @@ public class DiaryNoteService {
             note.setHearing(hearing);
         }
 
-        return DiaryNoteResponse.from(diaryNoteRepository.save(note));
+        DiaryNote saved = diaryNoteRepository.save(note);
+        activityHistoryService.record(
+                "add", author, legalCase, null, "Added diary note on " + legalCase.getCaseNumber());
+        return DiaryNoteResponse.from(saved);
     }
 
     @Transactional

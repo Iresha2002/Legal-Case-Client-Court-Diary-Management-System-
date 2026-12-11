@@ -30,16 +30,19 @@ public class CaseService {
     private final ClientRepository clientRepository;
     private final UserRepository userRepository;
     private final CaseAssignmentRepository caseAssignmentRepository;
+    private final ActivityHistoryService activityHistoryService;
 
     public CaseService(
             LegalCaseRepository legalCaseRepository,
             ClientRepository clientRepository,
             UserRepository userRepository,
-            CaseAssignmentRepository caseAssignmentRepository) {
+            CaseAssignmentRepository caseAssignmentRepository,
+            ActivityHistoryService activityHistoryService) {
         this.legalCaseRepository = legalCaseRepository;
         this.clientRepository = clientRepository;
         this.userRepository = userRepository;
         this.caseAssignmentRepository = caseAssignmentRepository;
+        this.activityHistoryService = activityHistoryService;
     }
 
     @Transactional(readOnly = true)
@@ -89,6 +92,8 @@ public class CaseService {
         Long leadUserId = request.leadLawyerId() != null ? request.leadLawyerId() : currentUser.userId();
         User leadLawyer = findUserOrThrow(leadUserId);
         CaseAssignment leadAssignment = caseAssignmentRepository.save(new CaseAssignment(saved, leadLawyer, "lead"));
+        activityHistoryService.recordForUserId(
+                "add", currentUser.userId(), saved, null, "Created case " + saved.getCaseNumber());
 
         return CaseDetailResponse.from(saved, List.of(leadAssignment));
     }
@@ -115,6 +120,8 @@ public class CaseService {
         applyOptionalFields(legalCase, request);
 
         LegalCase saved = legalCaseRepository.save(legalCase);
+        activityHistoryService.recordForUserId(
+                "edit", currentUser.userId(), saved, null, "Updated case " + saved.getCaseNumber());
         List<CaseAssignment> assignments = caseAssignmentRepository.findByLegalCase_Id(id);
         return CaseDetailResponse.from(saved, assignments);
     }

@@ -39,6 +39,7 @@ public class DocumentService {
     private final LegalCaseRepository legalCaseRepository;
     private final UserRepository userRepository;
     private final CaseService caseService;
+    private final ActivityHistoryService activityHistoryService;
     private final Path storageRoot;
 
     public DocumentService(
@@ -47,6 +48,7 @@ public class DocumentService {
             LegalCaseRepository legalCaseRepository,
             UserRepository userRepository,
             CaseService caseService,
+            ActivityHistoryService activityHistoryService,
             @Value("${app.documents.storage-dir:./uploads/documents}") String storageDir
     ) {
         this.documentRepository = documentRepository;
@@ -54,6 +56,7 @@ public class DocumentService {
         this.legalCaseRepository = legalCaseRepository;
         this.userRepository = userRepository;
         this.caseService = caseService;
+        this.activityHistoryService = activityHistoryService;
         this.storageRoot = Paths.get(storageDir).toAbsolutePath().normalize();
     }
 
@@ -121,6 +124,8 @@ public class DocumentService {
         Document saved = documentRepository.save(
                 new Document(legalCase, docType, displayName, file.getSize(), relativePath, uploader)
         );
+        activityHistoryService.record(
+                "upload", uploader, legalCase, null, "Uploaded " + displayName);
         return DocumentResponse.from(saved);
     }
 
