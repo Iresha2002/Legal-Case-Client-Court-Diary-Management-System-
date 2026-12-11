@@ -47,6 +47,9 @@ export default function HearingCard({ entry, showStatus = false, highlighted = f
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="text-body font-semibold text-text-primary">{caseItem.id}</h3>
           <Badge>{caseItem.type}</Badge>
+          {hearing.assignedToMe !== false && (
+            <span className="rounded-sm bg-blue-600 px-2 py-0.5 text-caption font-medium text-white">Assigned to me</span>
+          )}
           {showStatus && <span className="text-body text-text-secondary">Hearing {number}</span>}
         </div>
         {showStatus && <Badge variant={done ? 'outline' : 'dark'}>{done ? 'Completed' : 'Upcoming'}</Badge>}

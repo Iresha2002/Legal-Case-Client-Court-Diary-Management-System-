@@ -42,17 +42,19 @@ public class HearingService {
                 .sorted(Comparator.comparing(Hearing::getHearingDate).thenComparing(Hearing::getHearingTime))
                 .toList();
 
-        if (currentUser.role() == AppRole.SENIOR_LAWYER) {
-            return allHearings.stream().map(HearingResponse::from).toList();
-        }
-
         Set<Long> myCaseIds = caseAssignmentRepository.findByUser_Id(currentUser.userId()).stream()
                 .map(assignment -> assignment.getLegalCase().getId())
                 .collect(Collectors.toSet());
 
+        if (currentUser.role() == AppRole.SENIOR_LAWYER) {
+            return allHearings.stream()
+                    .map(hearing -> HearingResponse.from(hearing, myCaseIds.contains(hearing.getLegalCase().getId())))
+                    .toList();
+        }
+
         return allHearings.stream()
                 .filter(hearing -> myCaseIds.contains(hearing.getLegalCase().getId()))
-                .map(HearingResponse::from)
+                .map(hearing -> HearingResponse.from(hearing, true))
                 .toList();
     }
 

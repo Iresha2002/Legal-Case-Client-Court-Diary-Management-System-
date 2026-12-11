@@ -16,9 +16,14 @@ public record HearingResponse(
         LocalTime hearingTime,
         String courtRoomNo,
         String judge,
-        String purpose) {
+        String purpose,
+        boolean assignedToMe) {
 
     public static HearingResponse from(Hearing hearing) {
+        return from(hearing, true);
+    }
+
+    public static HearingResponse from(Hearing hearing, boolean assignedToMe) {
         LegalCase legalCase = hearing.getLegalCase();
         return new HearingResponse(
                 hearing.getId(),
@@ -31,6 +36,7 @@ public record HearingResponse(
                 hearing.getHearingTime(),
                 hearing.getCourtRoomNo(),
                 hearing.getJudge(),
-                hearing.getPurpose());
+                hearing.getPurpose(),
+                assignedToMe);
     }
 }

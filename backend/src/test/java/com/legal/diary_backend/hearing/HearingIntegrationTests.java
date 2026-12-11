@@ -109,11 +109,12 @@ class HearingIntegrationTests {
                 .andExpect(jsonPath("$[*].id", hasItem(h1.getId().intValue())))
                 .andExpect(jsonPath("$[*].id", not(hasItem(h2.getId().intValue()))));
 
-        // Senior Lawyer sees both h1 and h2
+        // Senior Lawyer sees both h1 and h2 (with assignedToMe=false since senior is not assigned)
         mockMvc.perform(get("/api/v1/hearings").header("Authorization", bearer(senior, AppRole.SENIOR_LAWYER)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].id", hasItem(h1.getId().intValue())))
-                .andExpect(jsonPath("$[*].id", hasItem(h2.getId().intValue())));
+                .andExpect(jsonPath("$[*].id", hasItem(h2.getId().intValue())))
+                .andExpect(jsonPath("$[?(@.id==" + h1.getId() + ")].assignedToMe", hasItem(false)));
 
         // Junior 1 can update hearing summary on h1, but not h2
         String updateBody = """

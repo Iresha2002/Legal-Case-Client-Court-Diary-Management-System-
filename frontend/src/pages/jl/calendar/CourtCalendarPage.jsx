@@ -116,6 +116,21 @@ export default function CourtCalendarPage() {
           </div>
         </div>
 
+        <div className="flex flex-wrap items-center gap-4 text-caption text-text-secondary">
+          <span className="flex items-center gap-1.5">
+            <span className="size-3 rounded-sm bg-blue-600" aria-hidden="true" />
+            My Assigned Hearings
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="size-3 rounded-sm bg-action-primary" aria-hidden="true" />
+            Other Chamber Hearings
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="size-3 rounded-sm bg-border-default" aria-hidden="true" />
+            Completed
+          </span>
+        </div>
+
         {view === 'month' && <MonthView date={date} byDate={byDate} todayValue={todayValue} onOpenDay={setOpenDay} />}
         {view === 'week' && <WeekView date={date} byDate={byDate} todayValue={todayValue} onOpenDay={setOpenDay} />}
         {view === 'day' && <DayView entries={entriesOn(toDateValue(date))} onOpenCase={openCase} />}

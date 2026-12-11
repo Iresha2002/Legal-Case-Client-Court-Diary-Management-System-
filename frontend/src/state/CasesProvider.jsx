@@ -91,6 +91,7 @@ function toHearingModel(apiHearing) {
     judge: apiHearing.judge ?? '',
     summary: apiHearing.purpose ?? '',
     status: apiHearing.purpose ? 'Completed' : 'Upcoming',
+    assignedToMe: apiHearing.assignedToMe ?? true,
   };
 }
 
