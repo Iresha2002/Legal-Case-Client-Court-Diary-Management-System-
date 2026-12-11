@@ -57,7 +57,7 @@ export default function HearingCard({ entry, showStatus = false, highlighted = f
 
       <Line
         parts={[
-          caseItem.clientName,
+          caseItem.clientName ? `Client: ${caseItem.clientName}` : null,
           hearing.assignedLawyer ? `Lawyer: ${hearing.assignedLawyer}` : null,
           formatTime(hearing.time),
         ]}
