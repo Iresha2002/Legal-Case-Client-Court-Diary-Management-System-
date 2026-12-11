@@ -21,7 +21,6 @@ import {
 } from './calendarHelpers.js';
 
 const VIEW_LABELS = { month: 'Month', week: 'Week', day: 'Day' };
-const SUBTITLE_SUFFIX = 'Your cases only';
 
 const arrowButton =
   'flex size-11 items-center justify-center rounded-sm border border-border-strong bg-bg-surface text-text-primary hover:bg-bg-page';
@@ -91,11 +90,7 @@ export default function CourtCalendarPage() {
             <h2 className="text-[18px] leading-[26px] font-semibold text-text-primary" aria-live="polite">
               {title}
             </h2>
-            {subtitle && (
-              <p className="text-caption text-text-secondary">
-                {subtitle} <span className="mx-1">|</span> {SUBTITLE_SUFFIX}
-              </p>
-            )}
+            {subtitle && <p className="text-caption text-text-secondary">{subtitle}</p>}
           </div>
           <div className="flex rounded-sm bg-bg-page p-1" role="group" aria-label="Calendar view">
             {VIEWS.map((option) => (
@@ -137,11 +132,7 @@ export default function CourtCalendarPage() {
       </section>
 
       {openDay && (
-        <Modal
-          title={formatDate(openDay)}
-          subtitle={`${hearingCount(dialogEntries.length)}  |  ${SUBTITLE_SUFFIX}`}
-          onClose={() => setOpenDay(null)}
-        >
+        <Modal title={formatDate(openDay)} onClose={() => setOpenDay(null)}>
           <div className="flex flex-col gap-3">
             {dialogEntries.map((entry) => (
               <HearingCard key={entry.key} entry={entry} showStatus onOpenCase={openCase} />
